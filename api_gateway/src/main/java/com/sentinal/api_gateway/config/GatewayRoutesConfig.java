@@ -16,6 +16,7 @@ public class GatewayRoutesConfig {
             @Value("${sentinal.gateway.services.instance-url}") String instanceUrl,
             @Value("${sentinal.gateway.services.monitoring-url}") String monitoringUrl,
             @Value("${sentinal.gateway.services.incident-url}") String incidentUrl,
+            @Value("${sentinal.gateway.services.remediation-url}") String remediationUrl,
             @Value("${sentinal.gateway.services.ai-url}") String aiUrl
     ) {
         return routes.routes()
@@ -31,6 +32,9 @@ public class GatewayRoutesConfig {
                 .route("incident-service", route -> route
                         .path("/api/incidents/**", "/api/snapshots/**")
                         .uri(incidentUrl))
+                .route("remediation-service", route -> route
+                        .path("/api/remediations/**")
+                        .uri(remediationUrl))
                 .route("sentinal-ai", route -> route
                         .path("/agent/**", "/api/ai/**")
                         .uri(aiUrl))

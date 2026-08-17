@@ -1,0 +1,35 @@
+package com.sentinal.remediation.dto;
+
+import com.sentinal.remediation.model.RemediationEventType;
+import com.sentinal.remediation.model.RemediationRisk;
+import com.sentinal.remediation.model.RemediationStatus;
+import com.sentinal.remediation.model.RunbookKey;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+public record RemediationTaskResponse(
+        Long id,
+        String eventKey,
+        Long instanceId,
+        Long incidentId,
+        Long ownerUserId,
+        String serviceName,
+        RemediationEventType eventType,
+        RunbookKey runbookKey,
+        RemediationRisk risk,
+        RemediationStatus status,
+        String triggerReason,
+        String runbookVersion,
+        boolean approvalRequired,
+        String planningReason,
+        String awsExecutionId,
+        String failureReason,
+        LocalDateTime requestedAt,
+        LocalDateTime updatedAt,
+        LocalDateTime approvedAt,
+        LocalDateTime executionStartedAt,
+        LocalDateTime completedAt,
+        List<RemediationStepResponse> steps
+) {
+}

@@ -1,33 +1,24 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+@import "tailwindcss";
 
-@layer base {
-  * {
-    box-sizing: border-box;
-  }
+@theme {
+  --font-sans: "DM Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}
 
-  html {
-    scroll-behavior: smooth;
-  }
+html {
+  background: transparent;
+}
 
-  body {
-    margin: 0;
-    min-height: 100vh;
-    background: transparent;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
 
-  #root {
-    min-height: 100vh;
-    background: transparent;
-  }
-
-  button,
-  input,
-  textarea,
-  select {
-    font: inherit;
-  }
+button,
+input,
+textarea,
+select {
+  font: inherit;
 }

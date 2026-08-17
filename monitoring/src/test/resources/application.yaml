@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:monitoring;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop
+
+sentinal:
+  jwt:
+    secret: test-secret-that-is-at-least-thirty-two-bytes-long
+  services:
+    instance-service-url: http://localhost:8082
+    remediation-service-url: http://localhost:8085
+  internal:
+    api-token: test-internal-token
+  monitoring:
+    scheduler-enabled: false
+    fixed-delay-ms: 15000
+    service-health:
+      consecutive-failures: 3

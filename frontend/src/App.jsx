@@ -1,48 +1,19 @@
-import React from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from './contexts/AuthContext';
-import ProtectedRoute from './components/common/ProtectedRoute';
-import PublicRoute from './components/common/PublicRoute';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import DashboardPage from './pages/DashboardPage';
-import OAuth2CallbackPage from './pages/OAuth2CallbackPage';
-import LandingPage from './pages/LandingPage';
+import { useState } from 'react';
+import LoginPage from './pages/LoginPage.jsx';
+import InstanceConsole from './pages/InstanceConsole.jsx';
+import RemediationConsole from './pages/RemediationConsole.jsx';
 
-function App() {
-  return (
-    <AuthProvider>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route
-          path="/login"
-          element={(
-            <PublicRoute>
-              <LoginPage />
-            </PublicRoute>
-          )}
-        />
-        <Route
-          path="/register"
-          element={(
-            <PublicRoute>
-              <RegisterPage />
-            </PublicRoute>
-          )}
-        />
-        <Route path="/oauth2/callback" element={<OAuth2CallbackPage />} />
-        <Route
-          path="/dashboard"
-          element={(
-            <ProtectedRoute>
-              <DashboardPage />
-            </ProtectedRoute>
-          )}
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AuthProvider>
-  );
+export default function App() {
+  const [session, setSession] = useState(null);
+  const [screen, setScreen] = useState('instances');
+
+  if (!session?.token) {
+    return <LoginPage onAuthenticated={setSession} />;
+  }
+
+  if (screen === 'remediations') {
+    return <RemediationConsole onLogout={() => setSession(null)} onNavigate={setScreen} session={session} />;
+  }
+
+  return <InstanceConsole onLogout={() => setSession(null)} onNavigate={setScreen} session={session} />;
 }
-
-export default App;

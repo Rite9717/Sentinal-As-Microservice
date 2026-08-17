@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 public class Response
 {
     private Long id;
+    private Long ownerUserId;
     private String instanceId;
     private String awsAccountId;
     private String region;

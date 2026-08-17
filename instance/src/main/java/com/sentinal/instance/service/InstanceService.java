@@ -39,6 +39,7 @@ public class InstanceService
         instance.setRegion(request.getRegion());
         instance.setName(request.getName());
         instance.setState("REGISTERED");
+        instance.setOnboardingState("REGISTERED");
         instance.setCreatedAt(LocalDateTime.now());
         instance.setUpdatedAt(LocalDateTime.now());
 
@@ -64,6 +65,10 @@ public class InstanceService
 
     public Response saveIamRole(Long instanceId, Long ownerId, IamRoleRequest request) {
         InstanceEntity instance = findOwnedInstance(instanceId, ownerId);
+
+        if (!List.of("REGISTERED", "IAM_SETUP_PENDING", "IAM_ROLE_SUBMITTED").contains(instance.getOnboardingState())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "IAM setup has already been completed");
+        }
 
         instance.setRoleArn(request.getRoleArn());
         instance.setExternalId(request.getExternalId());
@@ -129,6 +134,7 @@ public class InstanceService
 
         instance.setNodeExporterStatus("VERIFIED");
         instance.setOnboardingState("READY_FOR_MONITORING");
+        instance.setState("UP");
         instance.setUpdatedAt(LocalDateTime.now());
 
         return toResponse(instanceRepository.save(instance));
@@ -153,10 +159,18 @@ public class InstanceService
                 .toList();
     }
 
+    public Response getMonitoringContext(Long instanceId)
+    {
+        InstanceEntity instance = instanceRepository.findById(instanceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Instance not found"));
+        return toResponse(instance);
+    }
+
     private Response toResponse(InstanceEntity instance)
     {
         Response response = new Response();
         response.setId(instance.getId());
+        response.setOwnerUserId(instance.getOwnerUserId());
         response.setAwsAccountId(instance.getAwsAccountId());
         response.setInstanceId(instance.getInstanceId());
         response.setRegion(instance.getRegion());

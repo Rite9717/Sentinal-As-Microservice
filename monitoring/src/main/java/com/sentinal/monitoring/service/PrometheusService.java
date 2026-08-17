@@ -2,6 +2,7 @@ package com.sentinal.monitoring.service;
 
 import com.sentinal.monitoring.dto.InstanceDto;
 import com.sentinal.monitoring.dto.MetricValues;
+import com.sentinal.monitoring.dto.ServiceHealthResult;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -46,6 +47,35 @@ public class PrometheusService {
                     .valid(false)
                     .errorMessage(exception.getMessage())
                     .build();
+        }
+    }
+
+    public ServiceHealthResult collectSystemdServiceHealth(
+            String prometheusUrl,
+            String serviceName
+    ) {
+        if (prometheusUrl == null || prometheusUrl.isBlank()) {
+            return ServiceHealthResult.unknown(serviceName, "Prometheus URL is not configured");
+        }
+
+        String unitName = serviceName.endsWith(".service")
+                ? serviceName
+                : serviceName + ".service";
+        String promql = "node_systemd_unit_state{name=\"" + unitName
+                + "\",state=\"active\"}";
+        try {
+            Double activeValue = query(prometheusUrl, promql);
+            if (activeValue == null) {
+                return ServiceHealthResult.unknown(
+                        serviceName,
+                        "No node_systemd_unit_state series was returned for " + unitName
+                );
+            }
+            return activeValue >= 1.0
+                    ? ServiceHealthResult.healthy(serviceName, activeValue)
+                    : ServiceHealthResult.unhealthy(serviceName, activeValue);
+        } catch (Exception exception) {
+            return ServiceHealthResult.unknown(serviceName, exception.getMessage());
         }
     }
 

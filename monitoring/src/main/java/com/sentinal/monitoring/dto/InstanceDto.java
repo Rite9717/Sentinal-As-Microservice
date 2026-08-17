@@ -6,6 +6,7 @@ import lombok.Data;
 public class InstanceDto
 {
     private Long id;
+    private Long ownerUserId;
     private String instanceId;
     private String awsAccountId;
     private String region;

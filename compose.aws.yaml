@@ -1,0 +1,18 @@
+services:
+  instance-service:
+    environment:
+      AWS_PROFILE: ${AWS_PROFILE:?AWS_PROFILE is required for AWS integration}
+    volumes:
+      - ${HOME}/.aws:/home/sentinal/.aws:ro
+
+  remediation-service:
+    environment:
+      AWS_PROFILE: ${AWS_PROFILE:?AWS_PROFILE is required for AWS integration}
+      REMEDIATION_EXECUTION_ENABLED: ${REMEDIATION_EXECUTION_ENABLED:-false}
+      REMEDIATION_VERIFICATION_SCHEDULER_ENABLED: ${REMEDIATION_VERIFICATION_SCHEDULER_ENABLED:-false}
+    volumes:
+      - ${HOME}/.aws:/home/sentinal/.aws:ro
+
+  monitoring-service:
+    environment:
+      MONITORING_SCHEDULER_ENABLED: ${MONITORING_SCHEDULER_ENABLED:-false}

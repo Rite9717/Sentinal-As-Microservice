@@ -5,6 +5,8 @@ import com.sentinal.monitoring.dto.MetricValues;
 import com.sentinal.monitoring.model.LatestMetrics;
 import com.sentinal.monitoring.repository.LatestMetricsRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 
@@ -22,6 +24,7 @@ public class LatestMetricsService {
                 .orElseGet(LatestMetrics::new);
 
         latest.setInstanceDbId(instance.getId());
+        latest.setOwnerUserId(instance.getOwnerUserId());
         latest.setInstanceId(instance.getInstanceId());
         latest.setRegion(instance.getRegion());
 
@@ -35,5 +38,10 @@ public class LatestMetricsService {
         latest.setUpdatedAt(LocalDateTime.now());
 
         return repository.save(latest);
+    }
+
+    public LatestMetrics getOwnedLatest(Long instanceDbId, Long ownerUserId) {
+        return repository.findByInstanceDbIdAndOwnerUserId(instanceDbId, ownerUserId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Metrics have not been collected yet"));
     }
 }

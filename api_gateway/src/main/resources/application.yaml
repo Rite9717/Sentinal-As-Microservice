@@ -1,23 +1,34 @@
 server:
   port: ${GATEWAY_PORT:8080}
+  shutdown: graceful
 
 spring:
   application:
     name: api-gateway
+  lifecycle:
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
 
 management:
+  server:
+    port: ${MANAGEMENT_PORT:9080}
   endpoints:
     web:
       exposure:
-        include: health,info,gateway
+        include: health,info,gateway,prometheus
   endpoint:
     health:
-      show-details: when_authorized
+      probes:
+        enabled: true
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 sentinal:
   gateway:
-    security:
-      jwt-enabled: ${GATEWAY_JWT_ENABLED:false}
     cors:
       allowed-origins: ${GATEWAY_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
     services:
@@ -25,6 +36,7 @@ sentinal:
       instance-url: ${INSTANCE_SERVICE_URL:http://localhost:8082}
       monitoring-url: ${MONITORING_SERVICE_URL:http://localhost:8083}
       incident-url: ${INCIDENT_SERVICE_URL:http://localhost:8084}
+      remediation-url: ${REMEDIATION_SERVICE_URL:http://localhost:8085}
       ai-url: ${SENTINAL_AI_URL:http://localhost:8000}
   jwt:
-    secret: "${JWT_SECRET:KzoAoOXsENdpf0FXSb17D7jtb4c36JFNM0AtpKf0nMg=}"
+    secret: ${JWT_SECRET}

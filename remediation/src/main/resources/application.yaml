@@ -1,0 +1,63 @@
+server:
+  port: ${REMEDIATION_PORT:8085}
+  shutdown: graceful
+
+spring:
+  application:
+    name: remediation-service
+
+  datasource:
+    url: ${REMEDIATION_DB_URL:jdbc:mysql://localhost:3306/sentinal_remediation?createDatabaseIfNotExist=true}
+    username: ${REMEDIATION_DB_USERNAME:root}
+    password: ${REMEDIATION_DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+  lifecycle:
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:9085}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+sentinal:
+  execution:
+    enabled: ${REMEDIATION_EXECUTION_ENABLED:false}
+  aws:
+    region: ${AWS_REGION:us-east-1}
+    ssm-command-timeout-seconds: ${SSM_COMMAND_TIMEOUT_SECONDS:120}
+  services:
+    instance-service-url: ${INSTANCE_SERVICE_URL:http://localhost:8082}
+    monitoring-service-url: ${MONITORING_SERVICE_URL:http://localhost:8083}
+  verification:
+    scheduler-enabled: ${REMEDIATION_VERIFICATION_SCHEDULER_ENABLED:false}
+    scheduler-delay-ms: ${REMEDIATION_VERIFICATION_SCHEDULER_DELAY_MS:5000}
+    stabilization-window-seconds: ${REMEDIATION_STABILIZATION_WINDOW_SECONDS:15}
+    timeout-seconds: ${REMEDIATION_VERIFICATION_TIMEOUT_SECONDS:120}
+    dispatch-grace-seconds: ${REMEDIATION_DISPATCH_GRACE_SECONDS:30}
+    command-poll-timeout-seconds: ${REMEDIATION_COMMAND_POLL_TIMEOUT_SECONDS:180}
+  internal:
+    api-token: ${INTERNAL_API_TOKEN}
+  jwt:
+    secret: ${JWT_SECRET}

@@ -14,6 +14,7 @@ public class LatestMetrics
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private Long instanceDbId;
+    private Long ownerUserId;
     private String instanceId;
     private String region;
     private Double cpuUsage;

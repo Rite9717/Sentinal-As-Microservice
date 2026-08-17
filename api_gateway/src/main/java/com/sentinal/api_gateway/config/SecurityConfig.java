@@ -1,9 +1,9 @@
 package com.sentinal.api_gateway.config;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 
@@ -11,26 +11,20 @@ import org.springframework.security.web.server.SecurityWebFilterChain;
 public class SecurityConfig {
 
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(
-            ServerHttpSecurity http,
-            @Value("${sentinal.gateway.security.jwt-enabled:false}") boolean jwtEnabled
-    ) {
+    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
         http.csrf(ServerHttpSecurity.CsrfSpec::disable);
 
-        http.authorizeExchange(exchanges -> {
-            exchanges.pathMatchers(HttpMethod.OPTIONS, "/**").permitAll();
-            exchanges.pathMatchers("/actuator/health", "/actuator/info").permitAll();
-            exchanges.pathMatchers("/api/auth/**", "/oauth2/**", "/login/**").permitAll();
-            if (jwtEnabled) {
-                exchanges.anyExchange().authenticated();
-            } else {
-                exchanges.anyExchange().permitAll();
-            }
-        });
+        http.authorizeExchange(exchanges -> exchanges
+                .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .pathMatchers("/error", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
+                .pathMatchers("/api/auth/register", "/api/auth/login", "/api/auth/test").permitAll()
+                .pathMatchers("/oauth2/**", "/login/**").permitAll()
+                .pathMatchers("/api/instances/internal/**").denyAll()
+                .pathMatchers("/api/remediations/internal/**").denyAll()
+                .anyExchange().authenticated()
+        );
 
-        if (jwtEnabled) {
-            http.oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> { }));
-        }
+        http.oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
 
         return http.build();
     }
