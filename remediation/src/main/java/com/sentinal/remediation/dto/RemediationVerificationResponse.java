@@ -15,6 +15,7 @@ public record RemediationVerificationResponse(
         Boolean passed,
         String failureReason,
         Integer attemptCount,
+        Integer consecutiveHealthyChecks,
         LocalDateTime startedAt,
         LocalDateTime deadlineAt,
         LocalDateTime lastCheckedAt,

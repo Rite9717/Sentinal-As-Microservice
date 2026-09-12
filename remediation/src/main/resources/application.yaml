@@ -12,10 +12,13 @@ spring:
     password: ${REMEDIATION_DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    baseline-on-migrate: true
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: ${JPA_DDL_AUTO:update}
+      ddl-auto: ${JPA_DDL_AUTO:validate}
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
@@ -34,6 +37,13 @@ management:
       probes:
         enabled: true
       show-details: never
+  tracing:
+    enabled: ${OTEL_TRACES_ENABLED:false}
+    sampling:
+      probability: ${OTEL_TRACES_SAMPLER_ARG:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
   metrics:
     tags:
       application: ${spring.application.name}
@@ -44,19 +54,35 @@ management:
 sentinal:
   execution:
     enabled: ${REMEDIATION_EXECUTION_ENABLED:false}
+    max-attempts: ${REMEDIATION_MAX_ATTEMPTS:1}
+    max-active-per-owner: ${REMEDIATION_MAX_ACTIVE_PER_OWNER:0}
   aws:
     region: ${AWS_REGION:us-east-1}
-    ssm-command-timeout-seconds: ${SSM_COMMAND_TIMEOUT_SECONDS:120}
+    endpoint: ${AWS_ENDPOINT_URL:}
+    ssm-endpoint: ${AWS_SSM_ENDPOINT:}
+    ssm-command-timeout-seconds: ${SSM_COMMAND_TIMEOUT_SECONDS:300}
+  agent:
+    autonomy-enabled: ${SENTINAL_AI_AUTONOMY_ENABLED:false}
+    ai-url: ${SENTINAL_AI_URL:http://localhost:8000}
+  dispatch:
+    sqs-listener-enabled: ${SENTINAL_SQS_LISTENER_ENABLED:false}
+    queue-url: ${REMEDIATION_DISPATCH_QUEUE_URL:}
+    poll-delay-ms: ${SENTINAL_SQS_POLL_DELAY_MS:5000}
+  secrets:
+    enabled: ${AWS_SECRETS_ENABLED:false}
+    secret-id: ${AWS_SECRETS_SECRET_ID:sentinal/runtime}
   services:
     instance-service-url: ${INSTANCE_SERVICE_URL:http://localhost:8082}
     monitoring-service-url: ${MONITORING_SERVICE_URL:http://localhost:8083}
+    incident-service-url: ${INCIDENT_SERVICE_URL:http://localhost:8084}
   verification:
     scheduler-enabled: ${REMEDIATION_VERIFICATION_SCHEDULER_ENABLED:false}
     scheduler-delay-ms: ${REMEDIATION_VERIFICATION_SCHEDULER_DELAY_MS:5000}
     stabilization-window-seconds: ${REMEDIATION_STABILIZATION_WINDOW_SECONDS:15}
-    timeout-seconds: ${REMEDIATION_VERIFICATION_TIMEOUT_SECONDS:120}
+    timeout-seconds: ${REMEDIATION_VERIFICATION_TIMEOUT_SECONDS:300}
+    required-healthy-checks: ${REMEDIATION_REQUIRED_HEALTHY_CHECKS:3}
     dispatch-grace-seconds: ${REMEDIATION_DISPATCH_GRACE_SECONDS:30}
-    command-poll-timeout-seconds: ${REMEDIATION_COMMAND_POLL_TIMEOUT_SECONDS:180}
+    command-poll-timeout-seconds: ${REMEDIATION_COMMAND_POLL_TIMEOUT_SECONDS:300}
   internal:
     api-token: ${INTERNAL_API_TOKEN}
   jwt:

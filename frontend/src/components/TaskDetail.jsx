@@ -7,9 +7,12 @@ import {
   FileClock,
   Play,
   ShieldCheck,
+  Sparkles,
   TerminalSquare,
+  XCircle,
 } from 'lucide-react';
-import { formatDate, humanize } from '../lib/formatters.js';
+import { formatDate, humanize, metricLabel, parseEvidence } from '../lib/formatters.js';
+import AdvisoryPanel from './AdvisoryPanel.jsx';
 import StatusBadge from './StatusBadge.jsx';
 
 function DataPoint({ label, value, mono = false }) {
@@ -35,6 +38,40 @@ function SectionTitle({ icon: Icon, title, description }) {
   );
 }
 
+function MetricCompare({ beforeEvidence, afterEvidence }) {
+  const before = parseEvidence(beforeEvidence);
+  const after = parseEvidence(afterEvidence);
+  const keys = ['cpu', 'memory', 'disk', 'status', 'service'];
+  const rows = keys.filter((key) => before.metrics[key] || after.metrics[key]);
+
+  if (rows.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-200">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-slate-50 text-[10px] uppercase tracking-[0.14em] text-slate-400">
+          <tr>
+            <th className="px-4 py-2.5 font-semibold">Signal</th>
+            <th className="px-4 py-2.5 font-semibold">Before</th>
+            <th className="px-4 py-2.5 font-semibold">After</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((key) => (
+            <tr className="border-t border-slate-100" key={key}>
+              <td className="px-4 py-2.5 text-slate-500">{metricLabel(key)}</td>
+              <td className="px-4 py-2.5 font-mono text-xs text-slate-900">{before.metrics[key] || '—'}</td>
+              <td className="px-4 py-2.5 font-mono text-xs text-slate-900">{after.metrics[key] || '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function VerificationPanel({ verification, loading }) {
   if (loading) {
     return <div className="h-36 animate-pulse rounded-2xl bg-slate-100" />;
@@ -43,30 +80,45 @@ function VerificationPanel({ verification, loading }) {
     return <p className="rounded-2xl border border-dashed border-slate-300 p-5 text-sm leading-6 text-slate-500">Verification evidence appears after AWS Systems Manager finishes the command.</p>;
   }
 
+  const passed = verification.passed === true;
+  const failed = verification.passed === false;
+
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <DataPoint label="Outcome" value={passed ? 'Passed' : failed ? 'Failed' : 'In progress'} />
         <DataPoint label="SSM command" value={humanize(verification.commandStatus)} />
         <DataPoint label="Expected" value={verification.expectedServiceStatus} />
         <DataPoint label="Observed" value={verification.observedServiceStatus} />
       </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <DataPoint label="Stabilization window" value={verification.stabilizationWindowSeconds != null ? `${verification.stabilizationWindowSeconds}s` : null} />
+        <DataPoint label="Healthy checks" value={`${verification.consecutiveHealthyChecks ?? 0} consecutive`} />
+        <DataPoint label="Command exit" value={verification.commandResponseCode == null ? null : String(verification.commandResponseCode)} mono />
+      </div>
+      <MetricCompare afterEvidence={verification.afterEvidence} beforeEvidence={verification.beforeEvidence} />
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">Before evidence</p>
+        <p className="mt-2 whitespace-pre-wrap break-words font-mono text-xs leading-6 text-slate-700">{verification.beforeEvidence || 'No pre-remediation snapshot was stored.'}</p>
+      </div>
       <div className="rounded-2xl border border-slate-200 bg-slate-950 p-4 font-mono text-xs leading-6 text-slate-200">
-        <p className="text-[10px] uppercase tracking-[0.16em] text-slate-500">Verification evidence</p>
+        <p className="text-[10px] uppercase tracking-[0.16em] text-slate-500">SSM output and after evidence</p>
         <p className="mt-2 whitespace-pre-wrap break-words">{verification.afterEvidence || 'No post-execution evidence captured yet.'}</p>
       </div>
       {verification.failureReason && (
         <p className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900">{verification.failureReason}</p>
       )}
       <div className="flex flex-wrap gap-x-6 gap-y-2 font-mono text-[10px] uppercase tracking-[0.12em] text-slate-400">
-        <span>Attempts {verification.attemptCount}</span>
+        <span>Polls {verification.attemptCount}</span>
         <span>Deadline {formatDate(verification.deadlineAt)}</span>
         <span>Checked {formatDate(verification.lastCheckedAt)}</span>
+        <span>Verified {formatDate(verification.verifiedAt)}</span>
       </div>
     </div>
   );
 }
 
-export default function TaskDetail({ task, verification, loading, verificationLoading, onDecision }) {
+export default function TaskDetail({ task, verification, loading, verificationLoading, advisory, advisoryLoading, onDecision, onRunAgent, agentBusy }) {
   if (loading && !task) {
     return <div className="h-[640px] animate-pulse rounded-[28px] bg-white" />;
   }
@@ -98,10 +150,18 @@ export default function TaskDetail({ task, verification, loading, verificationLo
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <DataPoint label="Instance record" mono value={`#${task.instanceId}`} />
+          <DataPoint label="Incident" value={task.incidentId == null ? 'Not assigned' : `#${task.incidentId}`} />
           <DataPoint label="Risk" value={humanize(task.risk)} />
-          <DataPoint label="Runbook" mono value={task.runbookKey} />
-          <DataPoint label="Requested" value={formatDate(task.requestedAt)} />
+          <DataPoint label="Detected" value={formatDate(task.detectedAt || task.requestedAt)} />
         </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <DataPoint label="Event key" mono value={task.eventKey} />
+          <DataPoint label="Runbook" mono value={`${task.runbookKey} v${task.runbookVersion}`} />
+        </div>
+
+        {task.failureReason && (
+          <p className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900">{task.failureReason}</p>
+        )}
 
         {canDecide && (
           <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -109,11 +169,14 @@ export default function TaskDetail({ task, verification, loading, verificationLo
               <ShieldCheck className="mt-0.5 shrink-0 text-amber-800" size={20} />
               <div>
                 <p className="text-sm font-semibold text-amber-950">Operator decision required</p>
-                <p className="mt-1 text-xs leading-5 text-amber-800">Approval executes this reviewed runbook immediately.</p>
+                <p className="mt-1 text-xs leading-5 text-amber-800">Approval executes this reviewed runbook immediately. Reject records the reason and stops the task.</p>
               </div>
             </div>
             <div className="flex gap-2">
-              <button className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50" onClick={() => onDecision('cancel')} type="button">
+              <button className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50" onClick={() => onDecision('reject')} type="button">
+                <XCircle size={16} /> Reject
+              </button>
+              <button className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50" onClick={() => onDecision('cancel')} type="button">
                 <Ban size={16} /> Cancel
               </button>
               <button className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-900" onClick={() => onDecision('approve')} type="button">
@@ -126,6 +189,32 @@ export default function TaskDetail({ task, verification, loading, verificationLo
 
       <div className="space-y-8 px-5 py-7 sm:px-7">
         <section>
+          <SectionTitle description="Recommendation plus allowlisted agent actions only." icon={Sparkles} title="Advisory" />
+          <AdvisoryPanel
+            advisory={advisory}
+            agentBusy={agentBusy}
+            canAct={canDecide}
+            loading={advisoryLoading}
+            onRunAgent={onRunAgent}
+          />
+          {(task.agentSummary || task.humanInterventions) && (
+            <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                {task.agentActed ? 'Agent attempted allowlisted recovery' : 'Needs human review'}
+              </p>
+              {task.agentSummary && <p className="mt-3 text-sm leading-6 text-slate-800">{task.agentSummary}</p>}
+              {task.humanInterventions && (
+                <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-700">
+                  {String(task.humanInterventions).split('\n').filter(Boolean).map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section>
           <SectionTitle description="Immutable plan selected before operator review" icon={CloudCog} title="Execution plan" />
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
             <p className="text-sm leading-7 text-slate-700">{task.planningReason}</p>
@@ -133,8 +222,15 @@ export default function TaskDetail({ task, verification, loading, verificationLo
               <span>Version {task.runbookVersion}</span>
               <span>Event {humanize(task.eventType)}</span>
               <span>Approval {task.approvalRequired ? 'Required' : 'Policy granted'}</span>
+              <span>Attempts {task.executionAttemptCount ?? 0}</span>
             </div>
           </div>
+          {task.beforeEvidence && (
+            <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <p className="text-[10px] uppercase tracking-[0.16em] text-slate-400">Detection snapshot</p>
+              <p className="mt-2 whitespace-pre-wrap break-words font-mono text-xs leading-6 text-slate-700">{task.beforeEvidence}</p>
+            </div>
+          )}
         </section>
 
         <section>

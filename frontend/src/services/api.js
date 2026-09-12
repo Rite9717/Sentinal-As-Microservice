@@ -43,6 +43,10 @@ export function login(credentials, signal) {
   return request('/api/auth/login', { method: 'POST', body: credentials, signal });
 }
 
+export function register(account, signal) {
+  return request('/api/auth/register', { method: 'POST', body: account, signal });
+}
+
 export function listInstances(token, signal) {
   return request('/api/instances', { token, signal });
 }
@@ -79,6 +83,27 @@ export function collectMetrics(token, instanceId) {
   return request(`/api/metrics/instances/${instanceId}/collect`, { token, method: 'POST' });
 }
 
+export function listIncidents(token, status, signal) {
+  const query = status && status !== 'ALL' ? `?status=${encodeURIComponent(status)}` : '';
+  return request(`/api/incidents${query}`, { token, signal });
+}
+
+export function getIncident(token, incidentId, signal) {
+  return request(`/api/incidents/${incidentId}`, { token, signal });
+}
+
+export function getAdvisory(token, context, signal) {
+  return request('/api/ai/advisory', { token, method: 'POST', body: context, signal });
+}
+
+export function runAgent(token, body) {
+  return request('/api/ai/agent/run', { token, method: 'POST', body });
+}
+
+export function actAgent(token, body) {
+  return request('/api/ai/agent/act', { token, method: 'POST', body });
+}
+
 export function listTasks(token, status, signal) {
   const query = status && status !== 'ALL' ? `?status=${encodeURIComponent(status)}` : '';
   return request(`/api/remediations/tasks${query}`, { token, signal });
@@ -94,6 +119,14 @@ export function getVerification(token, taskId, signal) {
 
 export function approveTask(token, taskId, message) {
   return request(`/api/remediations/tasks/${taskId}/approve`, {
+    token,
+    method: 'POST',
+    body: { message },
+  });
+}
+
+export function rejectTask(token, taskId, message) {
+  return request(`/api/remediations/tasks/${taskId}/reject`, {
     token,
     method: 'POST',
     body: { message },

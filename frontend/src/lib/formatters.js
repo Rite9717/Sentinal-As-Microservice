@@ -30,9 +30,53 @@ export function formatDate(value) {
 export function statusTone(status) {
   if (status === 'SUCCEEDED') return 'success';
   if (status === 'ESCALATED' || status === 'FAILED') return 'danger';
-  if (status === 'WAITING_APPROVAL') return 'warning';
+  if (status === 'WAITING_APPROVAL' || status === 'OPEN') return 'warning';
+  if (status === 'REMEDIATING') return 'active';
+  if (status === 'RESOLVED') return 'success';
   if (status === 'CANCELLED') return 'neutral';
   return 'active';
+}
+
+export function parseEvidence(value) {
+  if (!value) return { raw: '', metrics: {} };
+  const metrics = {};
+  const pairs = String(value).matchAll(/([A-Za-z]+)=([^\s]+)/g);
+  for (const [, key, metricValue] of pairs) {
+    metrics[key] = metricValue;
+  }
+  return { raw: value, metrics };
+}
+
+export function metricLabel(key) {
+  const labels = {
+    cpu: 'CPU',
+    cpuUsage: 'CPU',
+    memory: 'Memory',
+    memoryUsage: 'Memory',
+    disk: 'Disk',
+    diskUsage: 'Disk',
+    service: 'Service',
+    serviceName: 'Service',
+    status: 'Service status',
+    serviceStatus: 'Service status',
+    consecutiveFailures: 'Consecutive failures',
+    metricsValid: 'Metrics valid',
+  };
+  return labels[key] || humanize(key);
+}
+
+export function buildAdvisoryRequest(source = {}) {
+  return {
+    eventType: source.eventType || null,
+    serviceName: source.serviceName || null,
+    status: source.status || null,
+    runbookKey: source.runbookKey || null,
+    triggerReason: source.triggerReason || null,
+    beforeEvidence: source.beforeEvidence || source.evidenceSnapshot || null,
+    failureReason: source.failureReason || null,
+    incidentId: source.incidentId ?? source.id ?? null,
+    instanceId: source.instanceId ?? null,
+  };
 }
 
 export function summarizeTasks(tasks) {

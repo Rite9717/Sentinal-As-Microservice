@@ -215,7 +215,7 @@ export default function InstanceConsole({ session, onLogout, onNavigate }) {
         <nav className="mt-10 space-y-2" aria-label="Primary navigation">
           <button className="flex w-full items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 text-left text-sm font-semibold text-white" type="button"><Server size={18} /> Instances</button>
           <button className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm text-emerald-100/70 transition hover:bg-white/5 hover:text-white" onClick={() => onNavigate('remediations')} type="button"><Wrench size={18} /> Remediations</button>
-          <span className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm text-emerald-100/35"><Activity size={18} /> Incidents <span className="ml-auto font-mono text-[8px] uppercase">Later</span></span>
+          <button className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm text-emerald-100/70 transition hover:bg-white/5 hover:text-white" onClick={() => onNavigate('incidents')} type="button"><Activity size={18} /> Incidents</button>
         </nav>
 
         <div className="mt-auto rounded-2xl border border-emerald-800 bg-emerald-900/50 p-4">
@@ -235,6 +235,7 @@ export default function InstanceConsole({ session, onLogout, onNavigate }) {
               <div><p className="font-mono text-[9px] uppercase tracking-[0.2em] text-emerald-800">Asset registry</p><h1 className="text-lg font-semibold tracking-tight sm:text-xl">Instance monitoring</h1></div>
             </div>
             <div className="flex items-center gap-2">
+              <button className="hidden rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 sm:block lg:hidden" onClick={() => onNavigate('incidents')} type="button">Incidents</button>
               <button className="hidden rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 sm:block lg:hidden" onClick={() => onNavigate('remediations')} type="button">Remediations</button>
               <button className="flex items-center gap-2 rounded-xl bg-emerald-950 px-3.5 py-2.5 text-xs font-semibold text-white" onClick={openNewInstance} type="button"><Plus size={15} /> <span className="hidden sm:inline">Register instance</span></button>
               <button aria-label="End session" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-300 bg-white text-slate-600 lg:hidden" onClick={onLogout} type="button"><LogOut size={17} /></button>

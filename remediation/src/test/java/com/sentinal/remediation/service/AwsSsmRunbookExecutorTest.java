@@ -76,9 +76,15 @@ class AwsSsmRunbookExecutorTest {
                 null,
                 null,
                 now,
+                "cpu=81.0 memory=72.0",
+                0,
                 now,
                 now,
                 now,
+                now,
+                null,
+                false,
+                null,
                 null,
                 List.of()
         );

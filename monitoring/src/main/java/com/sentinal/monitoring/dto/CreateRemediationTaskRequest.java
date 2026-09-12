@@ -6,6 +6,8 @@ public record CreateRemediationTaskRequest(
         Long incidentId,
         String serviceName,
         String eventType,
-        String triggerReason
+        String triggerReason,
+        String detectedAt,
+        String beforeEvidence
 ) {
 }

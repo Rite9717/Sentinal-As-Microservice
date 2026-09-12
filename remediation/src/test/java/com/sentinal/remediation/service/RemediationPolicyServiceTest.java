@@ -49,7 +49,9 @@ class RemediationPolicyServiceTest {
                 null,
                 serviceName,
                 RemediationEventType.SERVICE_UNHEALTHY,
-                serviceName + " failed health checks"
+                serviceName + " failed health checks",
+                null,
+                null
         );
     }
 

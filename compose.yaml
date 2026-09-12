@@ -21,6 +21,7 @@ services:
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD is required}
       INSTANCE_DB_PASSWORD: ${INSTANCE_DB_PASSWORD:?INSTANCE_DB_PASSWORD is required}
       MONITORING_DB_PASSWORD: ${MONITORING_DB_PASSWORD:?MONITORING_DB_PASSWORD is required}
+      INCIDENT_DB_PASSWORD: ${INCIDENT_DB_PASSWORD:?INCIDENT_DB_PASSWORD is required}
       REMEDIATION_DB_PASSWORD: ${REMEDIATION_DB_PASSWORD:?REMEDIATION_DB_PASSWORD is required}
     volumes:
       - sentinal_mysql_data:/var/lib/mysql
@@ -46,7 +47,7 @@ services:
       AUTH_DB_USERNAME: sentinal_auth
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD is required}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
-      JPA_DDL_AUTO: update
+      JPA_DDL_AUTO: validate
       SECURITY_LOG_LEVEL: INFO
       MANAGEMENT_PORT: 9090
       LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
@@ -74,7 +75,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required}
       AWS_REGION: ${AWS_REGION:-us-east-1}
-      JPA_DDL_AUTO: update
+      JPA_DDL_AUTO: validate
       MANAGEMENT_PORT: 9090
       LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
     depends_on:
@@ -105,13 +106,43 @@ services:
       AWS_REGION: ${AWS_REGION:-us-east-1}
       REMEDIATION_EXECUTION_ENABLED: "false"
       REMEDIATION_VERIFICATION_SCHEDULER_ENABLED: "false"
-      JPA_DDL_AUTO: update
+      SENTINAL_AI_AUTONOMY_ENABLED: ${SENTINAL_AI_AUTONOMY_ENABLED:-false}
+      SENTINAL_AI_URL: http://ai-service:8000
+      JPA_DDL_AUTO: validate
       MANAGEMENT_PORT: 9090
       LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
     depends_on:
       mysql:
         condition: service_healthy
       instance-service:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:9090/actuator/health/readiness || exit 1"]
+    networks: [backend]
+    logging: *default-logging
+    stop_grace_period: 25s
+
+  incident-service:
+    build:
+      context: .
+      dockerfile: deployment/docker/java-service.Dockerfile
+      args:
+        SERVICE_DIR: incident
+    restart: unless-stopped
+    environment:
+      INCIDENT_DB_URL: jdbc:mysql://mysql:3306/sentinal_incident?useSSL=false&allowPublicKeyRetrieval=true
+      INCIDENT_DB_USERNAME: sentinal_incident
+      INCIDENT_DB_PASSWORD: ${INCIDENT_DB_PASSWORD:?INCIDENT_DB_PASSWORD is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required}
+      JPA_DDL_AUTO: validate
+      MANAGEMENT_PORT: 9090
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
+    depends_on:
+      mysql:
         condition: service_healthy
     healthcheck:
       <<: *java-healthcheck
@@ -134,9 +165,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?INTERNAL_API_TOKEN is required}
       INSTANCE_SERVICE_URL: http://instance-service:8082
+      INCIDENT_SERVICE_URL: http://incident-service:8084
       REMEDIATION_SERVICE_URL: http://remediation-service:8085
       MONITORING_SCHEDULER_ENABLED: "false"
-      JPA_DDL_AUTO: update
+      JPA_DDL_AUTO: validate
       MANAGEMENT_PORT: 9090
       LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
     depends_on:
@@ -146,12 +178,34 @@ services:
         condition: service_healthy
       remediation-service:
         condition: service_healthy
+      incident-service:
+        condition: service_healthy
     healthcheck:
       <<: *java-healthcheck
       test: ["CMD-SHELL", "wget -q --spider http://localhost:9090/actuator/health/readiness || exit 1"]
     networks: [backend]
     logging: *default-logging
     stop_grace_period: 25s
+
+  ai-service:
+    build:
+      context: .
+      dockerfile: deployment/docker/ai-service.Dockerfile
+    restart: unless-stopped
+    environment:
+      SENTINAL_AI_LLM_ENABLED: ${SENTINAL_AI_LLM_ENABLED:-false}
+      SENTINAL_AI_AGENT_ACTIONS_ENABLED: ${SENTINAL_AI_AGENT_ACTIONS_ENABLED:-false}
+      SENTINAL_API_BASE_URL: http://api-gateway:8080
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')\""]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+      start_period: 15s
+    networks: [backend]
+    logging: *default-logging
 
   api-gateway:
     build:
@@ -167,7 +221,7 @@ services:
       MONITORING_SERVICE_URL: http://monitoring-service:8083
       REMEDIATION_SERVICE_URL: http://remediation-service:8085
       INCIDENT_SERVICE_URL: http://incident-service:8084
-      SENTINAL_AI_URL: http://host.docker.internal:8000
+      SENTINAL_AI_URL: http://ai-service:8000
       GATEWAY_ALLOWED_ORIGINS: ${GATEWAY_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
       MANAGEMENT_PORT: 9090
       LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
@@ -179,6 +233,10 @@ services:
       monitoring-service:
         condition: service_healthy
       remediation-service:
+        condition: service_healthy
+      incident-service:
+        condition: service_healthy
+      ai-service:
         condition: service_healthy
     ports:
       - "8080:8080"
@@ -210,6 +268,8 @@ services:
       monitoring-service:
         condition: service_healthy
       remediation-service:
+        condition: service_healthy
+      incident-service:
         condition: service_healthy
     ports:
       - "127.0.0.1:9091:9090"

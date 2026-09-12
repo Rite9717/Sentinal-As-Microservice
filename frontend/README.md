@@ -1,6 +1,6 @@
 # Sentinal Operator Console
 
-Focused React console for reviewing, approving, cancelling, and tracking remediation tasks.
+Focused React console for registering an operator, reviewing Recovery Proof, and approving, rejecting, or cancelling remediation tasks.
 
 ## Run locally
 

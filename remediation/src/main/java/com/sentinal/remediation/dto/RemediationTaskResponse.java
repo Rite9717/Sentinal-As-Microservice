@@ -25,11 +25,17 @@ public record RemediationTaskResponse(
         String planningReason,
         String awsExecutionId,
         String failureReason,
+        LocalDateTime detectedAt,
+        String beforeEvidence,
+        int executionAttemptCount,
         LocalDateTime requestedAt,
         LocalDateTime updatedAt,
         LocalDateTime approvedAt,
         LocalDateTime executionStartedAt,
         LocalDateTime completedAt,
+        boolean agentActed,
+        String agentSummary,
+        String humanInterventions,
         List<RemediationStepResponse> steps
 ) {
 }

@@ -1,24 +1,42 @@
 import { useState } from 'react';
 import { ArrowRight, Eye, EyeOff, KeyRound, ServerCog, ShieldCheck } from 'lucide-react';
-import { login } from '../services/api.js';
+import { login, register } from '../services/api.js';
 
 export default function LoginPage({ onAuthenticated }) {
+  const [mode, setMode] = useState('login');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const registering = mode === 'register';
 
   async function submit(event) {
     event.preventDefault();
     if (!email.trim() || !password || busy) return;
+    if (registering && !firstName.trim()) return;
     setBusy(true);
     setError('');
     try {
-      const response = await login({ email: email.trim(), password });
+      const response = registering
+        ? await register({
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            email: email.trim(),
+            password,
+          })
+        : await login({ email: email.trim(), password });
       onAuthenticated(response);
     } catch (requestError) {
-      setError(requestError.status === 401 ? 'The email or password is incorrect.' : requestError.message);
+      if (requestError.status === 401) {
+        setError('The email or password is incorrect.');
+      } else if (requestError.status === 409) {
+        setError('An operator account already exists for this email.');
+      } else {
+        setError(requestError.message);
+      }
     } finally {
       setBusy(false);
     }
@@ -71,10 +89,39 @@ export default function LoginPage({ onAuthenticated }) {
 
           <div className="rounded-[30px] border border-white/80 bg-white/75 p-6 shadow-[0_25px_80px_rgba(15,23,42,0.08)] backdrop-blur-xl sm:p-8">
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-100 text-emerald-900"><KeyRound size={20} /></span>
-            <h2 className="mt-6 text-3xl font-semibold tracking-tight">Operator sign in</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">Use your Sentinal account to connect and monitor the infrastructure you own.</p>
+            <h2 className="mt-6 text-3xl font-semibold tracking-tight">{registering ? 'Create operator account' : 'Operator sign in'}</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              {registering
+                ? 'Register a local operator account. The session token stays in memory only.'
+                : 'Use your Sentinal account to connect and monitor the infrastructure you own.'}
+            </p>
 
             <form className="mt-8 space-y-5" onSubmit={submit}>
+              {registering && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-semibold text-slate-700">First name</span>
+                    <input
+                      autoComplete="given-name"
+                      className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100"
+                      onChange={(event) => setFirstName(event.target.value)}
+                      placeholder="Ada"
+                      required
+                      value={firstName}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-semibold text-slate-700">Last name</span>
+                    <input
+                      autoComplete="family-name"
+                      className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100"
+                      onChange={(event) => setLastName(event.target.value)}
+                      placeholder="Lovelace"
+                      value={lastName}
+                    />
+                  </label>
+                </div>
+              )}
               <label className="block">
                 <span className="mb-2 block text-xs font-semibold text-slate-700">Email address</span>
                 <input
@@ -92,7 +139,7 @@ export default function LoginPage({ onAuthenticated }) {
                 <span className="mb-2 block text-xs font-semibold text-slate-700">Password</span>
                 <span className="relative block">
                   <input
-                    autoComplete="current-password"
+                    autoComplete={registering ? 'new-password' : 'current-password'}
                     className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 pr-12 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100"
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="Enter your password"
@@ -108,11 +155,22 @@ export default function LoginPage({ onAuthenticated }) {
 
               {error && <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{error}</p>}
 
-              <button className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-900 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-emerald-950 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || !email.trim() || !password} type="submit">
-                {busy ? 'Authenticating...' : 'Enter operator console'}
+              <button className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-900 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-emerald-950 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || !email.trim() || !password || (registering && !firstName.trim())} type="submit">
+                {busy ? (registering ? 'Creating account...' : 'Authenticating...') : registering ? 'Create account' : 'Enter operator console'}
                 {!busy && <ArrowRight size={17} />}
               </button>
             </form>
+
+            <button
+              className="mt-4 w-full text-center text-sm font-semibold text-emerald-800 transition hover:text-emerald-950"
+              onClick={() => {
+                setMode(registering ? 'login' : 'register');
+                setError('');
+              }}
+              type="button"
+            >
+              {registering ? 'Already have an account? Sign in' : 'Need an account? Register'}
+            </button>
 
             <div className="mt-6 flex items-start gap-2 border-t border-slate-200 pt-5 text-xs leading-5 text-slate-500">
               <ShieldCheck className="mt-0.5 shrink-0 text-emerald-700" size={15} />

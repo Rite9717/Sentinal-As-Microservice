@@ -27,7 +27,7 @@ public class AwsSsmRunbookExecutor implements RemediationRunbookExecutor {
     public AwsSsmRunbookExecutor(
             AwsStsService awsStsService,
             SsmClientFactory ssmClientFactory,
-            @Value("${sentinal.aws.ssm-command-timeout-seconds:120}") int commandTimeoutSeconds
+            @Value("${sentinal.aws.ssm-command-timeout-seconds:300}") int commandTimeoutSeconds
     ) {
         this.awsStsService = awsStsService;
         this.ssmClientFactory = ssmClientFactory;

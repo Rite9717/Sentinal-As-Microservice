@@ -6,6 +6,7 @@ import com.sentinal.remediation.dto.RemediationTaskResponse;
 import com.sentinal.remediation.dto.TransitionRemediationTaskRequest;
 import com.sentinal.remediation.exception.DuplicateRemediationEventException;
 import com.sentinal.remediation.exception.InvalidRemediationTransitionException;
+import com.sentinal.remediation.exception.RemediationPolicyViolationException;
 import com.sentinal.remediation.model.RemediationActorType;
 import com.sentinal.remediation.model.RemediationEventType;
 import com.sentinal.remediation.model.RemediationRisk;
@@ -100,6 +101,56 @@ class RemediationTaskServiceTest {
     }
 
     @Test
+    void rejectsSecondActiveTaskForSameInstanceAndRunbook() {
+        createTask("event-active-one");
+
+        assertThatThrownBy(() -> createTask("event-active-two"))
+                .isInstanceOf(RemediationPolicyViolationException.class)
+                .hasMessageContaining("An active remediation already exists");
+    }
+
+    @Test
+    void recordsDetectedEvidenceAndRejectsWaitingTask() {
+        RemediationTaskResponse created = createTask("event-reject");
+
+        RemediationTaskResponse rejected = taskService.rejectOwnedTask(
+                created.id(),
+                99L,
+                "operator-99",
+                "nginx is being replaced during maintenance"
+        );
+
+        assertThat(rejected.status()).isEqualTo(RemediationStatus.CANCELLED);
+        assertThat(rejected.failureReason()).contains("nginx is being replaced");
+        assertThat(rejected.detectedAt()).isNotNull();
+        assertThat(rejected.beforeEvidence()).contains("cpu=81.0");
+        assertThat(rejected.executionAttemptCount()).isZero();
+        assertThat(rejected.steps().getLast().message()).startsWith("Rejected:");
+    }
+
+    @Test
+    void rejectsASecondExecutionAttempt() {
+        RemediationTaskResponse created = createTask("event-max-attempt");
+        taskService.transitionTask(
+                created.id(),
+                new TransitionRemediationTaskRequest(
+                        RemediationStatus.APPROVED,
+                        "Operator approved the deterministic plan",
+                        RemediationActorType.USER,
+                        "operator-99"
+                )
+        );
+        taskService.beginExecution(created.id());
+        var stored = taskRepository.findById(created.id()).orElseThrow();
+        stored.setStatus(RemediationStatus.APPROVED);
+        taskRepository.saveAndFlush(stored);
+
+        assertThatThrownBy(() -> taskService.beginExecution(created.id()))
+                .isInstanceOf(RemediationPolicyViolationException.class)
+                .hasMessageContaining("maximum execution attempts");
+    }
+
+    @Test
     void rejectsInvalidTransition() {
         RemediationTaskResponse created = createTask("event-invalid");
 
@@ -121,7 +172,9 @@ class RemediationTaskServiceTest {
                 10L,
                 "nginx",
                 RemediationEventType.SERVICE_UNHEALTHY,
-                "nginx failed three consecutive health checks"
+                "nginx failed three consecutive health checks",
+                null,
+                "cpu=81.0 memory=72.0 disk=41.0 service=nginx status=UNHEALTHY"
         );
     }
 

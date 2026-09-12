@@ -11,4 +11,5 @@ scrape_configs:
           - auth-service:9090
           - instance-service:9090
           - monitoring-service:9090
+          - incident-service:9090
           - remediation-service:9090

@@ -31,9 +31,9 @@ public class RemediationVerificationService {
             SsmCommandStatusService commandStatusService,
             MonitoringVerificationClient monitoringClient,
             @Value("${sentinal.verification.stabilization-window-seconds:15}") int stabilizationWindowSeconds,
-            @Value("${sentinal.verification.timeout-seconds:120}") int verificationTimeoutSeconds,
+            @Value("${sentinal.verification.timeout-seconds:300}") int verificationTimeoutSeconds,
             @Value("${sentinal.verification.dispatch-grace-seconds:30}") int dispatchGraceSeconds,
-            @Value("${sentinal.verification.command-poll-timeout-seconds:180}") int commandPollTimeoutSeconds
+            @Value("${sentinal.verification.command-poll-timeout-seconds:300}") int commandPollTimeoutSeconds
     ) {
         this.taskService = taskService;
         this.contextClient = contextClient;

@@ -21,6 +21,7 @@ public class SecurityConfig {
                 .pathMatchers("/oauth2/**", "/login/**").permitAll()
                 .pathMatchers("/api/instances/internal/**").denyAll()
                 .pathMatchers("/api/remediations/internal/**").denyAll()
+                .pathMatchers("/api/incidents/internal", "/api/incidents/internal/**").denyAll()
                 .anyExchange().authenticated()
         );
 

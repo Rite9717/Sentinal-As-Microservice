@@ -12,10 +12,13 @@ spring:
     password: ${MONITORING_DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    baseline-on-migrate: true
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: ${JPA_DDL_AUTO:update}
+      ddl-auto: ${JPA_DDL_AUTO:validate}
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
@@ -28,11 +31,24 @@ sentinal:
 
   services:
     instance-service-url: ${INSTANCE_SERVICE_URL:http://localhost:8082}
+    incident-service-url: ${INCIDENT_SERVICE_URL:http://localhost:8084}
     remediation-service-url: ${REMEDIATION_SERVICE_URL:http://localhost:8085}
 
   internal:
     api-token: ${INTERNAL_API_TOKEN}
 
+  dispatch:
+    mode: ${SENTINAL_DISPATCH_MODE:http}
+    queue-url: ${REMEDIATION_DISPATCH_QUEUE_URL:}
+    max-attempts: ${SENTINAL_OUTBOX_MAX_ATTEMPTS:5}
+    publisher-enabled: ${SENTINAL_OUTBOX_PUBLISHER_ENABLED:false}
+    publisher-delay-ms: ${SENTINAL_OUTBOX_PUBLISHER_DELAY_MS:5000}
+  aws:
+    endpoint: ${AWS_ENDPOINT_URL:}
+    region: ${AWS_REGION:us-east-1}
+  secrets:
+    enabled: ${AWS_SECRETS_ENABLED:false}
+    secret-id: ${AWS_SECRETS_SECRET_ID:sentinal/runtime}
   monitoring:
     scheduler-enabled: ${MONITORING_SCHEDULER_ENABLED:false}
     fixed-delay-ms: 15000
@@ -51,6 +67,13 @@ management:
       probes:
         enabled: true
       show-details: never
+  tracing:
+    enabled: ${OTEL_TRACES_ENABLED:false}
+    sampling:
+      probability: ${OTEL_TRACES_SAMPLER_ARG:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
   metrics:
     tags:
       application: ${spring.application.name}

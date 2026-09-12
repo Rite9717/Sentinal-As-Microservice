@@ -40,6 +40,10 @@ public class LatestMetricsService {
         return repository.save(latest);
     }
 
+    public LatestMetrics findByInstanceDbId(Long instanceDbId) {
+        return repository.findByInstanceDbId(instanceDbId).orElse(null);
+    }
+
     public LatestMetrics getOwnedLatest(Long instanceDbId, Long ownerUserId) {
         return repository.findByInstanceDbIdAndOwnerUserId(instanceDbId, ownerUserId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Metrics have not been collected yet"));

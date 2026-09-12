@@ -82,7 +82,7 @@ class RemediationExecutionServiceTest {
     }
 
     @Test
-    void marksTaskFailedWhenSsmDispatchFails() {
+    void escalatesTaskWhenSsmDispatchFails() {
         RemediationTaskResponse approved = approvedTask("execute-failure");
         InstanceRemediationContextDto context = context();
         when(contextClient.getContext(1L)).thenReturn(context);
@@ -93,10 +93,11 @@ class RemediationExecutionServiceTest {
                 .isInstanceOf(RemediationExecutionException.class)
                 .hasMessageContaining("SSM unavailable");
 
-        RemediationTaskResponse failed = taskService.getTask(approved.id());
-        assertThat(failed.status()).isEqualTo(RemediationStatus.FAILED);
-        assertThat(failed.failureReason()).contains("SSM unavailable");
-        assertThat(failed.awsExecutionId()).isNull();
+        RemediationTaskResponse escalated = taskService.getTask(approved.id());
+        assertThat(escalated.status()).isEqualTo(RemediationStatus.ESCALATED);
+        assertThat(escalated.failureReason()).contains("SSM unavailable");
+        assertThat(escalated.completedAt()).isNotNull();
+        assertThat(escalated.awsExecutionId()).isNull();
     }
 
     @Test
@@ -148,7 +149,9 @@ class RemediationExecutionServiceTest {
                         null,
                         "nginx",
                         RemediationEventType.SERVICE_UNHEALTHY,
-                        "nginx failed health checks"
+                        "nginx failed health checks",
+                        null,
+                        null
                 ),
                 context(),
                 new RemediationPlan(

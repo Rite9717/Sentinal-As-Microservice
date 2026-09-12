@@ -5,6 +5,19 @@ export default function DecisionDialog({ mode, task, busy, onClose, onConfirm })
   const [message, setMessage] = useState('');
   const textareaRef = useRef(null);
   const approving = mode === 'approve';
+  const rejecting = mode === 'reject';
+  const title = approving ? 'Approve and execute' : rejecting ? 'Reject remediation' : 'Cancel remediation';
+  const confirmLabel = approving ? 'Approve runbook' : rejecting ? 'Reject task' : 'Cancel task';
+  const warning = approving
+    ? 'Approval immediately dispatches the reviewed runbook through AWS Systems Manager. Sentinal will verify service health after execution.'
+    : rejecting
+      ? 'Rejection records your reason and ends this task as cancelled. The runbook will not execute.'
+      : 'Cancellation prevents this pending runbook from executing. The reason is retained in the immutable task timeline.';
+  const placeholder = approving
+    ? 'What evidence did you review before approving?'
+    : rejecting
+      ? 'Why should this runbook not execute?'
+      : 'Why should this remediation not continue?';
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -32,7 +45,7 @@ export default function DecisionDialog({ mode, task, busy, onClose, onConfirm })
             </span>
             <div>
               <h2 id="decision-title" className="text-lg font-semibold text-slate-950">
-                {approving ? 'Approve and execute' : 'Cancel remediation'}
+                {title}
               </h2>
               <p className="mt-1 text-sm text-slate-500">Task #{task.id} · {task.serviceName}</p>
             </div>
@@ -44,9 +57,7 @@ export default function DecisionDialog({ mode, task, busy, onClose, onConfirm })
 
         <form className="space-y-5 p-6" onSubmit={submit}>
           <div className={`rounded-2xl border p-4 text-sm leading-6 ${approving ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
-            {approving
-              ? 'Approval immediately dispatches the reviewed runbook through AWS Systems Manager. Sentinal will verify service health after execution.'
-              : 'Cancellation prevents this pending runbook from executing. The reason is retained in the immutable task timeline.'}
+            {warning}
           </div>
 
           <label className="block">
@@ -56,7 +67,7 @@ export default function DecisionDialog({ mode, task, busy, onClose, onConfirm })
               className="min-h-28 w-full resize-none rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm leading-6 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
               maxLength={1000}
               onChange={(event) => setMessage(event.target.value)}
-              placeholder={approving ? 'What evidence did you review before approving?' : 'Why should this remediation not execute?'}
+              placeholder={placeholder}
               value={message}
             />
             <span className="mt-1.5 block text-right font-mono text-[10px] text-slate-400">{message.length}/1000</span>
@@ -71,7 +82,7 @@ export default function DecisionDialog({ mode, task, busy, onClose, onConfirm })
               disabled={!message.trim() || busy}
               type="submit"
             >
-              {busy ? 'Processing...' : approving ? 'Approve runbook' : 'Cancel task'}
+              {busy ? 'Processing...' : confirmLabel}
             </button>
           </div>
         </form>

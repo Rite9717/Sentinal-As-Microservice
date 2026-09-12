@@ -11,20 +11,24 @@ public class RemediationOrchestrationService {
     private final InstanceRemediationContextClient contextClient;
     private final RemediationPolicyService policyService;
     private final RemediationTaskService taskService;
+    private final AgentAutonomyService agentAutonomyService;
 
     public RemediationOrchestrationService(
             InstanceRemediationContextClient contextClient,
             RemediationPolicyService policyService,
-            RemediationTaskService taskService
+            RemediationTaskService taskService,
+            AgentAutonomyService agentAutonomyService
     ) {
         this.contextClient = contextClient;
         this.policyService = policyService;
         this.taskService = taskService;
+        this.agentAutonomyService = agentAutonomyService;
     }
 
     public RemediationTaskResponse createAndPlan(CreateRemediationTaskRequest request) {
         InstanceRemediationContextDto context = contextClient.getContext(request.instanceId());
         RemediationPlan plan = policyService.plan(request, context);
-        return taskService.createPlannedTask(request, context, plan);
+        RemediationTaskResponse created = taskService.createPlannedTask(request, context, plan);
+        return agentAutonomyService.maybeResolve(created);
     }
 }

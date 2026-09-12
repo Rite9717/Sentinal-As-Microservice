@@ -14,14 +14,17 @@ import {
 import DecisionDialog from '../components/DecisionDialog.jsx';
 import TaskDetail from '../components/TaskDetail.jsx';
 import TaskList from '../components/TaskList.jsx';
-import { summarizeTasks } from '../lib/formatters.js';
+import { buildAdvisoryRequest, summarizeTasks } from '../lib/formatters.js';
 import {
   ApiError,
   approveTask,
   cancelTask,
+  getAdvisory,
   getTask,
+  rejectTask,
   getVerification,
   listTasks,
+  runAgent,
 } from '../services/api.js';
 
 const FILTERS = [
@@ -52,11 +55,14 @@ function StatCard({ icon: Icon, label, value, tone }) {
   );
 }
 
-export default function RemediationConsole({ session, onLogout, onNavigate }) {
+export default function RemediationConsole({ session, onLogout, onNavigate, focusTaskId }) {
   const [tasks, setTasks] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(focusTaskId ?? null);
   const [selectedTask, setSelectedTask] = useState(null);
   const [verification, setVerification] = useState(null);
+  const [advisory, setAdvisory] = useState(null);
+  const [advisoryLoading, setAdvisoryLoading] = useState(false);
+  const [agentBusy, setAgentBusy] = useState(false);
   const [filter, setFilter] = useState('ALL');
   const [queueLoading, setQueueLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -92,6 +98,7 @@ export default function RemediationConsole({ session, onLogout, onNavigate }) {
         const nextTasks = Array.isArray(result) ? result : [];
         setTasks(nextTasks);
         setSelectedId((current) => {
+          if (focusTaskId && nextTasks.some((task) => task.id === focusTaskId)) return focusTaskId;
           if (current && nextTasks.some((task) => task.id === current)) return current;
           return nextTasks[0]?.id ?? null;
         });
@@ -113,12 +120,13 @@ export default function RemediationConsole({ session, onLogout, onNavigate }) {
       disposed = true;
       window.clearTimeout(timer);
     };
-  }, [filter, refreshRevision, session.token]);
+  }, [filter, focusTaskId, refreshRevision, session.token]);
 
   useEffect(() => {
     if (!selectedId) {
       setSelectedTask(null);
       setVerification(null);
+      setAdvisory(null);
       return undefined;
     }
 
@@ -164,6 +172,51 @@ export default function RemediationConsole({ session, onLogout, onNavigate }) {
     };
   }, [refreshRevision, selectedId, session.token]);
 
+  useEffect(() => {
+    if (!selectedTask) {
+      setAdvisory(null);
+      return undefined;
+    }
+    let disposed = false;
+    async function loadAdvisory() {
+      setAdvisoryLoading(true);
+      try {
+        const next = await getAdvisory(session.token, buildAdvisoryRequest(selectedTask));
+        if (!disposed) setAdvisory(next);
+      } catch {
+        if (!disposed) setAdvisory(null);
+      } finally {
+        if (!disposed) setAdvisoryLoading(false);
+      }
+    }
+    loadAdvisory();
+    return () => {
+      disposed = true;
+    };
+  }, [selectedTask?.failureReason, selectedTask?.id, selectedTask?.status, session.token]);
+
+  async function handleRunAgent() {
+    if (!selectedTask) return;
+    setAgentBusy(true);
+    setError('');
+    try {
+      const result = await runAgent(session.token, { taskId: selectedTask.id });
+      if (!result?.performed) {
+        setError(result?.reason || 'The agent refused to act.');
+        return;
+      }
+      if (result.task) {
+        setSelectedTask(result.task);
+        setTasks((current) => current.map((task) => (task.id === result.task.id ? result.task : task)));
+      }
+      setLastRefresh(new Date());
+    } catch (requestError) {
+      handleRequestError(requestError);
+    } finally {
+      setAgentBusy(false);
+    }
+  }
+
   async function submitDecision(message) {
     if (!selectedTask || !decision) return;
     setDecisionBusy(true);
@@ -171,7 +224,9 @@ export default function RemediationConsole({ session, onLogout, onNavigate }) {
     try {
       const updated = decision === 'approve'
         ? await approveTask(session.token, selectedTask.id, message)
-        : await cancelTask(session.token, selectedTask.id, message);
+        : decision === 'reject'
+          ? await rejectTask(session.token, selectedTask.id, message)
+          : await cancelTask(session.token, selectedTask.id, message);
       setSelectedTask(updated);
       setTasks((current) => current.map((task) => (task.id === updated.id ? updated : task)));
       setDecision(null);
@@ -206,10 +261,9 @@ export default function RemediationConsole({ session, onLogout, onNavigate }) {
           <button className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm text-emerald-100/70 transition hover:bg-white/5 hover:text-white" onClick={() => onNavigate?.('instances')} type="button">
             <Server size={18} /> Instances
           </button>
-          <span className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm text-emerald-100/45">
+          <button className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm text-emerald-100/70 transition hover:bg-white/5 hover:text-white" onClick={() => onNavigate?.('incidents')} type="button">
             <Activity size={18} /> Incidents
-            <span className="ml-auto font-mono text-[8px] uppercase tracking-widest">Soon</span>
-          </span>
+          </button>
         </nav>
 
         <div className="mt-auto rounded-2xl border border-emerald-800 bg-emerald-900/50 p-4">
@@ -281,8 +335,12 @@ export default function RemediationConsole({ session, onLogout, onNavigate }) {
             </div>
 
             <TaskDetail
+              advisory={advisory}
+              advisoryLoading={advisoryLoading}
+              agentBusy={agentBusy}
               loading={detailLoading}
               onDecision={setDecision}
+              onRunAgent={handleRunAgent}
               task={selectedTask}
               verification={verification}
               verificationLoading={verificationLoading}

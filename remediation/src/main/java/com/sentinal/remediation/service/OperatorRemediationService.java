@@ -50,6 +50,15 @@ public class OperatorRemediationService {
         return executionService.execute(taskId);
     }
 
+    public RemediationTaskResponse reject(
+            Long taskId,
+            Long ownerUserId,
+            String actorId,
+            String message
+    ) {
+        return taskService.rejectOwnedTask(taskId, ownerUserId, actorId, message);
+    }
+
     public RemediationTaskResponse cancel(
             Long taskId,
             Long ownerUserId,

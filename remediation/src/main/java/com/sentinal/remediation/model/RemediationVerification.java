@@ -68,6 +68,9 @@ public class RemediationVerification {
     @Column(name = "attempt_count", nullable = false)
     private Integer attemptCount;
 
+    @Column(name = "consecutive_healthy_checks", nullable = false)
+    private Integer consecutiveHealthyChecks = 0;
+
     @Column(name = "started_at", nullable = false)
     private LocalDateTime startedAt;
 

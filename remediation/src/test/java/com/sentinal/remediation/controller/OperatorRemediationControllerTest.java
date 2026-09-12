@@ -72,8 +72,8 @@ class OperatorRemediationControllerTest {
 
     @Test
     void listsOnlyAuthenticatedOwnersTasksAndSupportsStatusFilter() throws Exception {
-        createTask("owner-waiting", 99L, true);
-        createTask("other-owner", 100L, true);
+        createTask("owner-waiting", 99L, true, 1L);
+        createTask("other-owner", 100L, true, 2L);
 
         mockMvc.perform(get("/api/remediations/tasks")
                         .with(operatorJwt(99L, "operator@example.com")))
@@ -121,6 +121,24 @@ class OperatorRemediationControllerTest {
     }
 
     @Test
+    void ownerCanRejectPendingTaskWithAuditedReason() throws Exception {
+        Long taskId = createTask("reject-task", 99L, true);
+
+        mockMvc.perform(post("/api/remediations/tasks/{taskId}/reject", taskId)
+                        .with(operatorJwt(99L, "operator@example.com"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "message": "The service is being decommissioned"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.failureReason").value("The service is being decommissioned"))
+                .andExpect(jsonPath("$.steps[3].message").value("Rejected: The service is being decommissioned"));
+    }
+
+    @Test
     void ownerCanCancelPendingTaskWithAuditedReason() throws Exception {
         Long taskId = createTask("cancel-task", 99L, true);
 
@@ -146,16 +164,22 @@ class OperatorRemediationControllerTest {
     }
 
     private Long createTask(String eventKey, Long ownerUserId, boolean approvalRequired) {
+        return createTask(eventKey, ownerUserId, approvalRequired, 1L);
+    }
+
+    private Long createTask(String eventKey, Long ownerUserId, boolean approvalRequired, Long instanceId) {
         return taskService.createPlannedTask(
                 new CreateRemediationTaskRequest(
                         eventKey,
-                        1L,
+                        instanceId,
                         10L,
                         "nginx",
                         RemediationEventType.SERVICE_UNHEALTHY,
-                        "nginx failed three consecutive health checks"
+                        "nginx failed three consecutive health checks",
+                        null,
+                        null
                 ),
-                context(ownerUserId),
+                context(ownerUserId, instanceId),
                 new RemediationPlan(
                         RunbookKey.RESTART_SYSTEMD_SERVICE,
                         "1",
@@ -167,8 +191,12 @@ class OperatorRemediationControllerTest {
     }
 
     private InstanceRemediationContextDto context(Long ownerUserId) {
+        return context(ownerUserId, 1L);
+    }
+
+    private InstanceRemediationContextDto context(Long ownerUserId, Long instanceId) {
         return new InstanceRemediationContextDto(
-                1L,
+                instanceId,
                 "i-1234567890abcdef0",
                 ownerUserId,
                 "123456789012",

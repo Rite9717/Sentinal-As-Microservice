@@ -84,6 +84,15 @@ public class RemediationTask {
     @Column(name = "failure_reason", length = 2000)
     private String failureReason;
 
+    @Column(name = "detected_at")
+    private LocalDateTime detectedAt;
+
+    @Column(name = "before_evidence", columnDefinition = "TEXT")
+    private String beforeEvidence;
+
+    @Column(name = "execution_attempt_count", nullable = false)
+    private int executionAttemptCount = 0;
+
     @Column(name = "requested_at", nullable = false)
     private LocalDateTime requestedAt;
 
@@ -98,6 +107,15 @@ public class RemediationTask {
 
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
+
+    @Column(name = "agent_acted", nullable = false)
+    private boolean agentActed;
+
+    @Column(name = "agent_summary", columnDefinition = "TEXT")
+    private String agentSummary;
+
+    @Column(name = "human_interventions", columnDefinition = "TEXT")
+    private String humanInterventions;
 
     @Version
     private Long version;

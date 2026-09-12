@@ -1,3 +1,58 @@
+server:
+  port: ${INCIDENT_PORT:8084}
+  shutdown: graceful
+
 spring:
   application:
-    name: incident
+    name: incident-service
+
+  datasource:
+    url: ${INCIDENT_DB_URL:jdbc:mysql://localhost:3306/sentinal_incident?createDatabaseIfNotExist=true}
+    username: ${INCIDENT_DB_USERNAME:root}
+    password: ${INCIDENT_DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    baseline-on-migrate: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:validate}
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+  lifecycle:
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:9084}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  tracing:
+    enabled: ${OTEL_TRACES_ENABLED:false}
+    sampling:
+      probability: ${OTEL_TRACES_SAMPLER_ARG:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+sentinal:
+  internal:
+    api-token: ${INTERNAL_API_TOKEN}
+  jwt:
+    secret: ${JWT_SECRET}

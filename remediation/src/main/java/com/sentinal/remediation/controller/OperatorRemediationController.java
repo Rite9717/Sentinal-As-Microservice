@@ -69,6 +69,21 @@ public class OperatorRemediationController {
         );
     }
 
+    @PostMapping("/{taskId}/reject")
+    public RemediationTaskResponse reject(
+            @PathVariable Long taskId,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody OperatorDecisionRequest request
+    ) {
+        Long userId = currentUserId(jwt);
+        return remediationService.reject(
+                taskId,
+                userId,
+                operatorIdentity(jwt, userId),
+                request.message()
+        );
+    }
+
     @PostMapping("/{taskId}/cancel")
     public RemediationTaskResponse cancel(
             @PathVariable Long taskId,

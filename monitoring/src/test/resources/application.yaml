@@ -1,4 +1,6 @@
 spring:
+  flyway:
+    enabled: false
   datasource:
     url: jdbc:h2:mem:monitoring;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
     username: sa
@@ -14,9 +16,13 @@ sentinal:
     secret: test-secret-that-is-at-least-thirty-two-bytes-long
   services:
     instance-service-url: http://localhost:8082
+    incident-service-url: http://localhost:8084
     remediation-service-url: http://localhost:8085
   internal:
     api-token: test-internal-token
+  dispatch:
+    mode: http
+    publisher-enabled: false
   monitoring:
     scheduler-enabled: false
     fixed-delay-ms: 15000

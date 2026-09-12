@@ -67,14 +67,23 @@ do not mount credential files; assign IAM task roles to the workload.
 - Monitoring and remediation expose low-cardinality lifecycle counters.
 - Container logs are size-bounded to prevent disk exhaustion.
 
+## Hardening overlays
+
+```bash
+docker compose -f compose.yaml -f compose.observability.yaml up --build --wait
+docker compose -f compose.yaml -f compose.localstack.yaml up --build --wait
+```
+
+See [production.md](production.md) for Flyway, Secrets Manager, SQS/outbox/DLQ,
+immutable audit, and the ECS hosting sketch.
+
 ## Current limits
 
-This is a hardened local deployment baseline, not the final production platform. Before
-production, replace Hibernate `ddl-auto=update` with Flyway migrations, store secrets in
-AWS Secrets Manager, publish immutable images to ECR, run services on ECS or EKS with IAM
-roles, add OpenTelemetry traces plus alerting dashboards, and configure backups and multi-AZ
-database infrastructure.
+This is a hardened local deployment baseline. Production still needs immutable ECR
+images, IAM task roles, multi-AZ databases, backups, and alerting dashboards.
 
-The `incident` module is not included because it is currently only a skeleton and has no
-runnable Spring Boot application. The external Sentinal AI service is expected at
-`http://host.docker.internal:8000` when its gateway routes are used.
+The advisory service is available in-stack at `http://ai-service:8000` and only through
+the gateway at `/api/ai/**`. It can summarize and recommend the existing
+`RESTART_SYSTEMD_SERVICE` runbook. It cannot approve work, execute AWS commands, or
+change targets. Incident records are created by monitoring before a remediation task is
+opened; they do not execute AWS commands.

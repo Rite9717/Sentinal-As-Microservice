@@ -1,0 +1,30 @@
+{
+  "family": "sentinal-api-gateway",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::111122223333:role/sentinal-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::111122223333:role/sentinal-gateway-task",
+  "containerDefinitions": [
+    {
+      "name": "api-gateway",
+      "image": "111122223333.dkr.ecr.us-east-1.amazonaws.com/sentinal/api-gateway:immutable-sha",
+      "portMappings": [{ "containerPort": 8080 }],
+      "environment": [
+        { "name": "OTEL_TRACES_ENABLED", "value": "true" },
+        { "name": "JPA_DDL_AUTO", "value": "validate" }
+      ],
+      "secrets": [
+        {
+          "name": "JWT_SECRET",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:111122223333:secret:sentinal/runtime:JWT_SECRET::"
+        },
+        {
+          "name": "INTERNAL_API_TOKEN",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:111122223333:secret:sentinal/runtime:INTERNAL_API_TOKEN::"
+        }
+      ]
+    }
+  ]
+}

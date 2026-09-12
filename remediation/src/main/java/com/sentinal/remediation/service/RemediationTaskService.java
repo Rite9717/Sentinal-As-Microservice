@@ -9,16 +9,20 @@ import com.sentinal.remediation.dto.TransitionRemediationTaskRequest;
 import com.sentinal.remediation.dto.InstanceRemediationContextDto;
 import com.sentinal.remediation.exception.DuplicateRemediationEventException;
 import com.sentinal.remediation.exception.InvalidRemediationTransitionException;
+import com.sentinal.remediation.exception.RemediationPolicyViolationException;
 import com.sentinal.remediation.exception.RemediationTaskNotFoundException;
 import com.sentinal.remediation.model.RemediationActorType;
+import com.sentinal.remediation.model.RemediationEventType;
 import com.sentinal.remediation.model.RemediationStatus;
 import com.sentinal.remediation.model.RemediationStep;
 import com.sentinal.remediation.model.RemediationTask;
 import com.sentinal.remediation.model.RemediationVerification;
+import com.sentinal.remediation.model.RunbookKey;
 import com.sentinal.remediation.observability.RemediationMetrics;
 import com.sentinal.remediation.repository.RemediationStepRepository;
 import com.sentinal.remediation.repository.RemediationTaskRepository;
 import com.sentinal.remediation.repository.RemediationVerificationRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,23 +42,42 @@ public class RemediationTaskService {
             RemediationStatus.CANCELLED
     );
 
+    static final Set<RemediationStatus> ACTIVE_STATUSES = Set.of(
+            RemediationStatus.RECEIVED,
+            RemediationStatus.PLANNED,
+            RemediationStatus.WAITING_APPROVAL,
+            RemediationStatus.APPROVED,
+            RemediationStatus.EXECUTING,
+            RemediationStatus.VERIFYING,
+            RemediationStatus.FAILED
+    );
+
     private static final Map<RemediationStatus, Set<RemediationStatus>> ALLOWED_TRANSITIONS = allowedTransitions();
 
     private final RemediationTaskRepository taskRepository;
     private final RemediationStepRepository stepRepository;
     private final RemediationVerificationRepository verificationRepository;
     private final RemediationMetrics remediationMetrics;
+    private final int maxExecutionAttempts;
+    private final int requiredHealthyChecks;
+    private final int maxActivePerOwner;
 
     public RemediationTaskService(
             RemediationTaskRepository taskRepository,
             RemediationStepRepository stepRepository,
             RemediationVerificationRepository verificationRepository,
-            RemediationMetrics remediationMetrics
+            RemediationMetrics remediationMetrics,
+            @Value("${sentinal.execution.max-attempts:1}") int maxExecutionAttempts,
+            @Value("${sentinal.verification.required-healthy-checks:3}") int requiredHealthyChecks,
+            @Value("${sentinal.execution.max-active-per-owner:0}") int maxActivePerOwner
     ) {
         this.taskRepository = taskRepository;
         this.stepRepository = stepRepository;
         this.verificationRepository = verificationRepository;
         this.remediationMetrics = remediationMetrics;
+        this.maxExecutionAttempts = Math.max(1, maxExecutionAttempts);
+        this.requiredHealthyChecks = Math.max(1, requiredHealthyChecks);
+        this.maxActivePerOwner = Math.max(0, maxActivePerOwner);
     }
 
     @Transactional
@@ -66,6 +89,8 @@ public class RemediationTaskService {
         if (taskRepository.findByEventKey(request.eventKey()).isPresent()) {
             throw new DuplicateRemediationEventException(request.eventKey());
         }
+        rejectIfActiveTaskExists(request.instanceId(), plan.runbookKey());
+        rejectIfOwnerAtConcurrencyLimit(context.ownerUserId());
 
         LocalDateTime now = LocalDateTime.now();
         RemediationTask task = new RemediationTask();
@@ -82,6 +107,10 @@ public class RemediationTaskService {
         task.setPlanningReason(plan.reason());
         task.setStatus(RemediationStatus.RECEIVED);
         task.setTriggerReason(request.triggerReason());
+        task.setDetectedAt(request.detectedAt() == null ? now : request.detectedAt());
+        task.setBeforeEvidence(request.beforeEvidence());
+        task.setExecutionAttemptCount(0);
+        task.setAgentActed(false);
         task.setRequestedAt(now);
         task.setUpdatedAt(now);
 
@@ -194,7 +223,8 @@ public class RemediationTaskService {
                 .filter(candidate -> candidate.getOwnerUserId().equals(ownerUserId))
                 .orElseThrow(() -> new RemediationTaskNotFoundException(taskId));
 
-        if (targetStatus != RemediationStatus.APPROVED && targetStatus != RemediationStatus.CANCELLED) {
+        if (targetStatus != RemediationStatus.APPROVED
+                && targetStatus != RemediationStatus.CANCELLED) {
             throw new InvalidRemediationTransitionException(task.getStatus(), targetStatus);
         }
         if (!ALLOWED_TRANSITIONS.getOrDefault(task.getStatus(), Set.of()).contains(targetStatus)) {
@@ -224,15 +254,97 @@ public class RemediationTaskService {
     }
 
     @Transactional
+    public RemediationTaskResponse rejectOwnedTask(
+            Long taskId,
+            Long ownerUserId,
+            String actorId,
+            String message
+    ) {
+        RemediationTask task = taskRepository.findByIdForUpdate(taskId)
+                .filter(candidate -> candidate.getOwnerUserId().equals(ownerUserId))
+                .orElseThrow(() -> new RemediationTaskNotFoundException(taskId));
+        if (task.getStatus() != RemediationStatus.WAITING_APPROVAL) {
+            throw new InvalidRemediationTransitionException(task.getStatus(), RemediationStatus.CANCELLED);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        String reason = limited(message == null || message.isBlank()
+                ? "Operator rejected the remediation plan"
+                : message, 2000);
+        task.setStatus(RemediationStatus.CANCELLED);
+        task.setFailureReason(reason);
+        task.setCompletedAt(now);
+        task.setUpdatedAt(now);
+        taskRepository.save(task);
+        saveStep(
+                task,
+                RemediationStatus.WAITING_APPROVAL,
+                RemediationStatus.CANCELLED,
+                RemediationActorType.USER,
+                actorId,
+                "Rejected: " + reason
+        );
+        return toResponse(task);
+    }
+
+    @Transactional
+    public RemediationTaskResponse recordAgentPlan(Long taskId, String summary, String humanInterventions, boolean acted) {
+        RemediationTask task = taskRepository.findByIdForUpdate(taskId)
+                .orElseThrow(() -> new RemediationTaskNotFoundException(taskId));
+        task.setAgentSummary(limited(summary, 4000));
+        task.setHumanInterventions(limited(humanInterventions, 4000));
+        task.setAgentActed(acted || task.isAgentActed());
+        task.setUpdatedAt(LocalDateTime.now());
+        taskRepository.save(task);
+        return toResponse(task);
+    }
+
+    @Transactional
+    public RemediationTaskResponse approveAsAgent(Long taskId, String message) {
+        RemediationTask task = taskRepository.findByIdForUpdate(taskId)
+                .orElseThrow(() -> new RemediationTaskNotFoundException(taskId));
+        if (task.getRunbookKey() != RunbookKey.RESTART_SYSTEMD_SERVICE
+                || task.getEventType() != RemediationEventType.SERVICE_UNHEALTHY) {
+            throw new RemediationPolicyViolationException("Agent may only approve the allowlisted systemd restart runbook");
+        }
+        if (task.getStatus() != RemediationStatus.WAITING_APPROVAL) {
+            throw new InvalidRemediationTransitionException(task.getStatus(), RemediationStatus.APPROVED);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        task.setStatus(RemediationStatus.APPROVED);
+        task.setApprovedAt(now);
+        task.setAgentActed(true);
+        task.setUpdatedAt(now);
+        taskRepository.save(task);
+        saveStep(
+                task,
+                RemediationStatus.WAITING_APPROVAL,
+                RemediationStatus.APPROVED,
+                RemediationActorType.AGENT,
+                "sentinal-agent",
+                message == null || message.isBlank()
+                        ? "Agent approved the existing allowlisted runbook"
+                        : message
+        );
+        return toResponse(task);
+    }
+
+    @Transactional
     public RemediationTaskResponse beginExecution(Long taskId) {
         RemediationTask task = taskRepository.findByIdForUpdate(taskId)
                 .orElseThrow(() -> new RemediationTaskNotFoundException(taskId));
         if (task.getStatus() != RemediationStatus.APPROVED) {
             throw new InvalidRemediationTransitionException(task.getStatus(), RemediationStatus.EXECUTING);
         }
+        if (task.getExecutionAttemptCount() >= maxExecutionAttempts) {
+            throw new RemediationPolicyViolationException(
+                    "Remediation task " + taskId + " has already used its maximum execution attempts"
+            );
+        }
 
         LocalDateTime now = LocalDateTime.now();
         task.setStatus(RemediationStatus.EXECUTING);
+        task.setExecutionAttemptCount(task.getExecutionAttemptCount() + 1);
         task.setExecutionStartedAt(now);
         task.setUpdatedAt(now);
         taskRepository.save(task);
@@ -282,12 +394,13 @@ public class RemediationTaskService {
         if (task.getStatus() != RemediationStatus.EXECUTING) {
             return;
         }
+        LocalDateTime now = LocalDateTime.now();
         String safeReason = failureReason == null || failureReason.isBlank()
                 ? "AWS Systems Manager command dispatch failed"
                 : failureReason.substring(0, Math.min(failureReason.length(), 2000));
         task.setStatus(RemediationStatus.FAILED);
         task.setFailureReason(safeReason);
-        task.setUpdatedAt(LocalDateTime.now());
+        task.setUpdatedAt(now);
         taskRepository.save(task);
         saveStep(
                 task,
@@ -296,6 +409,19 @@ public class RemediationTaskService {
                 RemediationActorType.SYSTEM,
                 "ssm-runbook-executor",
                 safeReason
+        );
+
+        task.setStatus(RemediationStatus.ESCALATED);
+        task.setCompletedAt(now);
+        task.setUpdatedAt(now);
+        taskRepository.save(task);
+        saveStep(
+                task,
+                RemediationStatus.FAILED,
+                RemediationStatus.ESCALATED,
+                RemediationActorType.SYSTEM,
+                "ssm-runbook-executor",
+                "Dispatch failed; operator intervention required"
         );
     }
 
@@ -326,10 +452,11 @@ public class RemediationTaskService {
         verification.setCommandStatus(commandResult.status());
         verification.setCommandResponseCode(commandResult.responseCode());
         verification.setStabilizationWindowSeconds(stabilizationWindowSeconds);
-        verification.setBeforeEvidence(task.getTriggerReason());
+        verification.setBeforeEvidence(firstNonBlank(task.getBeforeEvidence(), task.getTriggerReason()));
         verification.setAfterEvidence(commandEvidence(commandResult));
         verification.setPassed(null);
         verification.setAttemptCount(0);
+        verification.setConsecutiveHealthyChecks(0);
         verification.setStartedAt(now);
         verification.setDeadlineAt(now.plusSeconds(timeoutSeconds));
         verification.setLastCheckedAt(now);
@@ -371,11 +498,12 @@ public class RemediationTaskService {
         verification.setCommandStatus(commandResult.status());
         verification.setCommandResponseCode(commandResult.responseCode());
         verification.setStabilizationWindowSeconds(0);
-        verification.setBeforeEvidence(task.getTriggerReason());
+        verification.setBeforeEvidence(firstNonBlank(task.getBeforeEvidence(), task.getTriggerReason()));
         verification.setAfterEvidence(commandEvidence(commandResult));
         verification.setPassed(false);
         verification.setFailureReason(reason);
         verification.setAttemptCount(0);
+        verification.setConsecutiveHealthyChecks(0);
         verification.setStartedAt(now);
         verification.setDeadlineAt(now);
         verification.setLastCheckedAt(now);
@@ -423,27 +551,34 @@ public class RemediationTaskService {
         verification.setLastCheckedAt(now);
         verification.setAfterEvidence(appendEvidence(
                 verification.getAfterEvidence(),
-                "service=" + observation.serviceName()
-                        + " status=" + observedStatus
-                        + " activeValue=" + observation.activeValue()
-                        + " error=" + safeText(observation.errorMessage())
+                afterObservationEvidence(observation, observedStatus)
         ));
 
         if ("HEALTHY".equals(observedStatus)) {
-            verification.setPassed(true);
-            verification.setFailureReason(null);
-            verification.setVerifiedAt(now);
+            int consecutive = (verification.getConsecutiveHealthyChecks() == null
+                    ? 0
+                    : verification.getConsecutiveHealthyChecks()) + 1;
+            verification.setConsecutiveHealthyChecks(consecutive);
+            if (consecutive >= requiredHealthyChecks) {
+                verification.setPassed(true);
+                verification.setFailureReason(null);
+                verification.setVerifiedAt(now);
+                verificationRepository.save(verification);
+                task.setStatus(RemediationStatus.SUCCEEDED);
+                task.setFailureReason(null);
+                task.setCompletedAt(now);
+                task.setUpdatedAt(now);
+                taskRepository.save(task);
+                saveStep(task, RemediationStatus.VERIFYING, RemediationStatus.SUCCEEDED,
+                        RemediationActorType.SYSTEM, "remediation-verifier",
+                        "Service remained healthy for " + consecutive + " consecutive checks after remediation");
+                return toResponse(task);
+            }
             verificationRepository.save(verification);
-            task.setStatus(RemediationStatus.SUCCEEDED);
-            task.setFailureReason(null);
-            task.setCompletedAt(now);
-            task.setUpdatedAt(now);
-            taskRepository.save(task);
-            saveStep(task, RemediationStatus.VERIFYING, RemediationStatus.SUCCEEDED,
-                    RemediationActorType.SYSTEM, "remediation-verifier",
-                    "Service remained healthy after remediation");
             return toResponse(task);
         }
+
+        verification.setConsecutiveHealthyChecks(0);
 
         if (!now.isBefore(verification.getDeadlineAt())) {
             String reason = limited(
@@ -548,11 +683,46 @@ public class RemediationTaskService {
                 verification.getPassed(),
                 verification.getFailureReason(),
                 verification.getAttemptCount(),
+                verification.getConsecutiveHealthyChecks(),
                 verification.getStartedAt(),
                 verification.getDeadlineAt(),
                 verification.getLastCheckedAt(),
                 verification.getVerifiedAt()
         );
+    }
+
+    private void rejectIfOwnerAtConcurrencyLimit(Long ownerUserId) {
+        if (maxActivePerOwner <= 0 || ownerUserId == null) {
+            return;
+        }
+        if (taskRepository.countByOwnerUserIdAndStatusIn(ownerUserId, ACTIVE_STATUSES) >= maxActivePerOwner) {
+            throw new RemediationPolicyViolationException(
+                    "Owner " + ownerUserId + " already has " + maxActivePerOwner + " active remediations"
+            );
+        }
+    }
+
+    private void rejectIfActiveTaskExists(Long instanceId, RunbookKey runbookKey) {
+        if (taskRepository.existsByInstanceIdAndRunbookKeyAndStatusIn(instanceId, runbookKey, ACTIVE_STATUSES)) {
+            throw new RemediationPolicyViolationException(
+                    "An active remediation already exists for instance " + instanceId
+                            + " and runbook " + runbookKey
+            );
+        }
+    }
+
+    private String afterObservationEvidence(ServiceHealthVerificationDto observation, String observedStatus) {
+        return "service=" + observation.serviceName()
+                + " status=" + observedStatus
+                + " activeValue=" + observation.activeValue()
+                + " cpu=" + observation.cpuUsage()
+                + " memory=" + observation.memoryUsage()
+                + " disk=" + observation.diskUsage()
+                + " error=" + safeText(observation.errorMessage());
+    }
+
+    private String firstNonBlank(String preferred, String fallback) {
+        return preferred == null || preferred.isBlank() ? fallback : preferred;
     }
 
     private String commandEvidence(SsmCommandResult result) {
@@ -614,11 +784,17 @@ public class RemediationTaskService {
                 task.getPlanningReason(),
                 task.getAwsExecutionId(),
                 task.getFailureReason(),
+                task.getDetectedAt(),
+                task.getBeforeEvidence(),
+                task.getExecutionAttemptCount(),
                 task.getRequestedAt(),
                 task.getUpdatedAt(),
                 task.getApprovedAt(),
                 task.getExecutionStartedAt(),
                 task.getCompletedAt(),
+                task.isAgentActed(),
+                task.getAgentSummary(),
+                task.getHumanInterventions(),
                 steps
         );
     }

@@ -7,9 +7,12 @@ import com.sentinal.monitoring.dto.ServiceFailureEvent;
 import com.sentinal.monitoring.dto.ServiceHealthResult;
 import com.sentinal.monitoring.observability.CorrelationIdFilter;
 import com.sentinal.monitoring.observability.MonitoringMetrics;
+import com.sentinal.monitoring.service.IncidentClient;
 import com.sentinal.monitoring.service.InstanceClient;
+import com.sentinal.monitoring.service.RemediationDispatchService;
 import com.sentinal.monitoring.service.LatestMetricsService;
 import com.sentinal.monitoring.service.PrometheusService;
+import com.sentinal.monitoring.service.RecoveryEvidence;
 import com.sentinal.monitoring.service.RemediationClient;
 import com.sentinal.monitoring.service.ServiceHealthDetectionService;
 import lombok.extern.slf4j.Slf4j;
@@ -23,14 +26,15 @@ import java.util.UUID;
 
 @Component
 @Slf4j
-@ConditionalOnProperty(prefix = "sentinal.monitoring", name = "scheduler-enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "sentinal.monitoring", name = "scheduler-enabled", havingValue = "true", matchIfMissing = false)
 public class MonitoringScheduler {
 
     private final InstanceClient instanceClient;
     private final PrometheusService prometheusService;
     private final LatestMetricsService latestMetricsService;
     private final ServiceHealthDetectionService serviceHealthDetectionService;
-    private final RemediationClient remediationClient;
+    private final IncidentClient incidentClient;
+    private final RemediationDispatchService remediationDispatchService;
     private final MonitoringMetrics monitoringMetrics;
 
     public MonitoringScheduler(
@@ -38,14 +42,16 @@ public class MonitoringScheduler {
             PrometheusService prometheusService,
             LatestMetricsService latestMetricsService,
             ServiceHealthDetectionService serviceHealthDetectionService,
-            RemediationClient remediationClient,
+            IncidentClient incidentClient,
+            RemediationDispatchService remediationDispatchService,
             MonitoringMetrics monitoringMetrics
     ) {
         this.instanceClient = instanceClient;
         this.prometheusService = prometheusService;
         this.latestMetricsService = latestMetricsService;
         this.serviceHealthDetectionService = serviceHealthDetectionService;
-        this.remediationClient = remediationClient;
+        this.incidentClient = incidentClient;
+        this.remediationDispatchService = remediationDispatchService;
         this.monitoringMetrics = monitoringMetrics;
     }
 
@@ -115,13 +121,36 @@ public class MonitoringScheduler {
                     healthResult.errorMessage()
             );
             serviceHealthDetectionService.observe(context, healthResult)
-                    .ifPresent(this::dispatchRemediation);
+                    .ifPresent(event -> dispatchRemediation(event, metrics, healthResult));
         }
     }
 
-    private void dispatchRemediation(ServiceFailureEvent event) {
+    private void dispatchRemediation(ServiceFailureEvent event, MetricValues metrics, ServiceHealthResult healthResult) {
         try {
-            RemediationClient.DispatchResult dispatch = remediationClient.createServiceRecoveryTask(event);
+            String beforeEvidence = RecoveryEvidence.snapshot(
+                    metrics,
+                    healthResult,
+                    event.consecutiveFailures(),
+                    event.episodeStartedAt()
+            );
+            Long incidentId = incidentClient.createServiceIncident(event, beforeEvidence);
+            RemediationClient.DispatchResult dispatch = remediationDispatchService.dispatch(
+                    event,
+                    incidentId,
+                    beforeEvidence
+            );
+            if (dispatch.remediationTaskId() != null) {
+                try {
+                    incidentClient.markRemediating(incidentId, dispatch.remediationTaskId());
+                } catch (Exception linkException) {
+                    log.warn(
+                            "Incident {} was created but could not be linked to remediation task {}: {}",
+                            incidentId,
+                            dispatch.remediationTaskId(),
+                            linkException.getMessage()
+                    );
+                }
+            }
             monitoringMetrics.recordRemediationDispatch(dispatch.alreadyExists());
             serviceHealthDetectionService.markDispatched(event, dispatch.remediationTaskId());
             log.warn(

@@ -15,7 +15,7 @@ import java.util.UUID;
         prefix = "sentinal.verification",
         name = "scheduler-enabled",
         havingValue = "true",
-        matchIfMissing = true
+        matchIfMissing = false
 )
 public class RemediationVerificationScheduler {
 

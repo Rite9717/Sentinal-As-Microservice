@@ -2,6 +2,7 @@ package com.sentinal.remediation.repository;
 
 import com.sentinal.remediation.model.RemediationTask;
 import com.sentinal.remediation.model.RemediationStatus;
+import com.sentinal.remediation.model.RunbookKey;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -15,6 +16,14 @@ import java.util.Optional;
 public interface RemediationTaskRepository extends JpaRepository<RemediationTask, Long> {
 
     Optional<RemediationTask> findByEventKey(String eventKey);
+
+    long countByOwnerUserIdAndStatusIn(Long ownerUserId, Collection<RemediationStatus> statuses);
+
+    boolean existsByInstanceIdAndRunbookKeyAndStatusIn(
+            Long instanceId,
+            RunbookKey runbookKey,
+            Collection<RemediationStatus> statuses
+    );
 
     List<RemediationTask> findTop100ByStatusInOrderByUpdatedAtAsc(Collection<RemediationStatus> statuses);
 

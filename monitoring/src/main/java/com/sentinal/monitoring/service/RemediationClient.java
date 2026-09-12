@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
+import java.time.format.DateTimeFormatter;
+
 @Service
 public class RemediationClient {
 
@@ -24,15 +26,23 @@ public class RemediationClient {
         this.restClient = restClient;
     }
 
-    public DispatchResult createServiceRecoveryTask(ServiceFailureEvent event) {
+    public DispatchResult createServiceRecoveryTask(
+            ServiceFailureEvent event,
+            Long incidentId,
+            String beforeEvidence
+    ) {
         CreateRemediationTaskRequest request = new CreateRemediationTaskRequest(
                 event.eventKey(),
                 event.instanceDbId(),
-                null,
+                incidentId,
                 event.serviceName(),
                 "SERVICE_UNHEALTHY",
                 event.serviceName() + " failed " + event.consecutiveFailures()
-                        + " consecutive Prometheus health checks"
+                        + " consecutive Prometheus health checks",
+                event.episodeStartedAt() == null
+                        ? null
+                        : DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(event.episodeStartedAt()),
+                beforeEvidence
         );
 
         try {

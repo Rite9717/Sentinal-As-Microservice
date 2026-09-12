@@ -84,16 +84,39 @@ class RemediationVerificationServiceTest {
 
         RemediationTaskResponse verifying = verificationService.verify(executing.id());
         when(monitoringClient.getServiceHealth(1L, "nginx"))
-                .thenReturn(new ServiceHealthVerificationDto("nginx", "HEALTHY", 1.0, null));
+                .thenReturn(new ServiceHealthVerificationDto("nginx", "HEALTHY", 1.0, null, 22.0, 41.0, 18.0));
+        RemediationTaskResponse firstHealthy = verificationService.verify(verifying.id());
+        RemediationTaskResponse secondHealthy = verificationService.verify(verifying.id());
         RemediationTaskResponse succeeded = verificationService.verify(verifying.id());
 
         assertThat(verifying.status()).isEqualTo(RemediationStatus.VERIFYING);
+        assertThat(firstHealthy.status()).isEqualTo(RemediationStatus.VERIFYING);
+        assertThat(secondHealthy.status()).isEqualTo(RemediationStatus.VERIFYING);
         assertThat(succeeded.status()).isEqualTo(RemediationStatus.SUCCEEDED);
         RemediationVerificationResponse evidence = taskService.getVerification(succeeded.id());
         assertThat(evidence.passed()).isTrue();
         assertThat(evidence.observedServiceStatus()).isEqualTo("HEALTHY");
         assertThat(evidence.commandStatus()).isEqualTo("Success");
-        assertThat(evidence.attemptCount()).isEqualTo(1);
+        assertThat(evidence.attemptCount()).isEqualTo(3);
+        assertThat(evidence.consecutiveHealthyChecks()).isEqualTo(3);
+        assertThat(evidence.beforeEvidence()).contains("cpu=88.0");
+        assertThat(evidence.afterEvidence()).contains("cpu=22.0");
+    }
+
+    @Test
+    void staysVerifyingUntilRequiredHealthyChecksAreMet() {
+        RemediationTaskResponse executing = executingTask("verify-partial-health");
+        stubContext();
+        when(commandStatusService.getStatus(executing, context())).thenReturn(successfulCommand());
+        RemediationTaskResponse verifying = verificationService.verify(executing.id());
+        when(monitoringClient.getServiceHealth(1L, "nginx"))
+                .thenReturn(new ServiceHealthVerificationDto("nginx", "HEALTHY", 1.0, null));
+
+        RemediationTaskResponse stillVerifying = verificationService.verify(verifying.id());
+
+        assertThat(stillVerifying.status()).isEqualTo(RemediationStatus.VERIFYING);
+        assertThat(taskService.getVerification(stillVerifying.id()).consecutiveHealthyChecks()).isEqualTo(1);
+        assertThat(taskService.getVerification(stillVerifying.id()).passed()).isNull();
     }
 
     @Test
@@ -146,7 +169,9 @@ class RemediationVerificationServiceTest {
                         null,
                         "nginx",
                         RemediationEventType.SERVICE_UNHEALTHY,
-                        "nginx failed health checks"
+                        "nginx failed health checks",
+                        null,
+                        "cpu=88.0 memory=71.0 disk=40.0 service=nginx status=UNHEALTHY"
                 ),
                 context(),
                 new RemediationPlan(

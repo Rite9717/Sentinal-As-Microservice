@@ -1,4 +1,6 @@
 spring:
+  flyway:
+    enabled: false
   datasource:
     url: jdbc:h2:mem:remediation;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
     username: sa
@@ -12,17 +14,23 @@ spring:
 sentinal:
   execution:
     enabled: true
+    max-attempts: 1
+    max-active-per-owner: 0
   aws:
     region: us-east-1
-    ssm-command-timeout-seconds: 120
+    ssm-command-timeout-seconds: 300
+  dispatch:
+    sqs-listener-enabled: false
   services:
     instance-service-url: http://localhost:8082
     monitoring-service-url: http://localhost:8083
+    incident-service-url: http://localhost:8084
   verification:
     scheduler-enabled: false
     scheduler-delay-ms: 1000
     stabilization-window-seconds: 0
     timeout-seconds: 60
+    required-healthy-checks: 3
     dispatch-grace-seconds: 0
     command-poll-timeout-seconds: 60
   internal:

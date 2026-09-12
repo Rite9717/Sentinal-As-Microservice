@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.time.LocalDateTime;
+
 public record CreateRemediationTaskRequest(
         @NotBlank @Size(max = 200) String eventKey,
         @NotNull Long instanceId,
@@ -14,6 +16,8 @@ public record CreateRemediationTaskRequest(
         @Pattern(regexp = "[a-zA-Z0-9_.@-]+", message = "serviceName contains unsupported characters")
         String serviceName,
         @NotNull RemediationEventType eventType,
-        @NotBlank @Size(max = 1000) String triggerReason
+        @NotBlank @Size(max = 1000) String triggerReason,
+        LocalDateTime detectedAt,
+        @Size(max = 8000) String beforeEvidence
 ) {
 }
