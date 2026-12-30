@@ -25,9 +25,10 @@ public class CustomUserDetailsService implements UserDetailsService
     {
         Optional<User> optional = userRepository.findByEmail(email);
         User user = optional.orElseThrow(() -> new UsernameNotFoundException("User not found with this email"));
+        String encodedPassword = user.getPassword() != null ? user.getPassword() : "";
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getUsername())
-                .password(user.getPassword())
+                .password(encodedPassword)
                 .roles("USER")
                 .build();
     }

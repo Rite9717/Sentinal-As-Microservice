@@ -136,6 +136,8 @@ class RemediationVerificationServiceTest {
 
         assertThat(escalated.status()).isEqualTo(RemediationStatus.ESCALATED);
         assertThat(escalated.failureReason()).contains("Failed");
+        assertThat(escalated.diagnosticReport()).isNotNull();
+        assertThat(escalated.diagnosedAt()).isNotNull();
         RemediationVerificationResponse evidence = taskService.getVerification(escalated.id());
         assertThat(evidence.passed()).isFalse();
         assertThat(evidence.commandResponseCode()).isEqualTo(1);
@@ -157,6 +159,8 @@ class RemediationVerificationServiceTest {
         RemediationTaskResponse escalated = verificationService.verify(verifying.id());
 
         assertThat(escalated.status()).isEqualTo(RemediationStatus.ESCALATED);
+        assertThat(escalated.diagnosticReport()).isNotNull();
+        assertThat(escalated.diagnosticReport().tailoredSummary()).contains("nginx");
         assertThat(taskService.getVerification(escalated.id()).failureReason())
                 .contains("did not become healthy");
     }

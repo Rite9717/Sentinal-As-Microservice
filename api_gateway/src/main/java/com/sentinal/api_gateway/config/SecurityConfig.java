@@ -17,7 +17,7 @@ public class SecurityConfig {
         http.authorizeExchange(exchanges -> exchanges
                 .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .pathMatchers("/error", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
-                .pathMatchers("/api/auth/register", "/api/auth/login", "/api/auth/test").permitAll()
+                .pathMatchers("/api/auth/register", "/api/auth/login", "/api/auth/test", "/api/auth/providers", "/api/auth/oauth2/exchange").permitAll()
                 .pathMatchers("/oauth2/**", "/login/**").permitAll()
                 .pathMatchers("/api/instances/internal/**").denyAll()
                 .pathMatchers("/api/remediations/internal/**").denyAll()

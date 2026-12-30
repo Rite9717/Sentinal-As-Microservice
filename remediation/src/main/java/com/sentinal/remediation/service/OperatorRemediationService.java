@@ -12,13 +12,16 @@ public class OperatorRemediationService {
 
     private final RemediationTaskService taskService;
     private final RemediationExecutionService executionService;
+    private final RemediationDiagnosticsService diagnosticsService;
 
     public OperatorRemediationService(
             RemediationTaskService taskService,
-            RemediationExecutionService executionService
+            RemediationExecutionService executionService,
+            RemediationDiagnosticsService diagnosticsService
     ) {
         this.taskService = taskService;
         this.executionService = executionService;
+        this.diagnosticsService = diagnosticsService;
     }
 
     public List<RemediationTaskResponse> list(Long ownerUserId, RemediationStatus status) {
@@ -72,5 +75,10 @@ public class OperatorRemediationService {
                 actorId,
                 message
         );
+    }
+
+    public RemediationTaskResponse diagnose(Long taskId, Long ownerUserId) {
+        taskService.getOwnedTask(taskId, ownerUserId);
+        return diagnosticsService.diagnose(taskId);
     }
 }

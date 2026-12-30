@@ -1,5 +1,6 @@
 package com.sentinal.remediation.service;
 
+import com.sentinal.remediation.dto.ServiceDiagnosticsDto;
 import com.sentinal.remediation.dto.ServiceHealthVerificationDto;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -37,5 +38,18 @@ public class MonitoringVerificationClient {
             throw new IllegalStateException("Monitoring service returned an empty verification response");
         }
         return result;
+    }
+
+    public ServiceDiagnosticsDto getServiceDiagnostics(Long instanceId, String serviceName) {
+        return restClient.get()
+                .uri(
+                        monitoringServiceUrl
+                                + "/api/monitoring/internal/instances/{instanceId}/services/{serviceName}/diagnostics",
+                        instanceId,
+                        serviceName
+                )
+                .header("X-Internal-Token", internalApiToken)
+                .retrieve()
+                .body(ServiceDiagnosticsDto.class);
     }
 }

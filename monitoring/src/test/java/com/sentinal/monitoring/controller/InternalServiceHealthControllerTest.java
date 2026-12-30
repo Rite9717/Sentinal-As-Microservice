@@ -1,8 +1,10 @@
 package com.sentinal.monitoring.controller;
 
 import com.sentinal.monitoring.dto.RemediationContextDto;
+import com.sentinal.monitoring.dto.ServiceDiagnosticsResult;
 import com.sentinal.monitoring.dto.ServiceHealthResult;
 import com.sentinal.monitoring.model.LatestMetrics;
+import com.sentinal.monitoring.model.ServiceHealthStatus;
 import com.sentinal.monitoring.service.InstanceClient;
 import com.sentinal.monitoring.service.LatestMetricsService;
 import com.sentinal.monitoring.service.PrometheusService;
@@ -71,6 +73,42 @@ class InternalServiceHealthControllerTest {
         mockMvc.perform(get("/api/monitoring/internal/instances/1/services/sshd/health")
                         .header("X-Internal-Token", "test-internal-token"))
                 .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void returnsPrometheusServiceDiagnosticsForTrustedRequest() throws Exception {
+        when(instanceClient.getRemediationContext(1L)).thenReturn(context(List.of("nginx")));
+        LatestMetrics latest = new LatestMetrics();
+        latest.setCpuUsage(91.0);
+        latest.setMemoryUsage(84.0);
+        latest.setDiskUsage(55.0);
+        when(latestMetricsService.findByInstanceDbId(1L)).thenReturn(latest);
+        when(prometheusService.collectServiceDiagnostics("http://prometheus:9090", "nginx", 91.0, 84.0, 55.0))
+                .thenReturn(new ServiceDiagnosticsResult(
+                        "nginx",
+                        ServiceHealthStatus.UNHEALTHY,
+                        0.0,
+                        1.0,
+                        0.0,
+                        91.0,
+                        84.0,
+                        55.0,
+                        4.2,
+                        3.8,
+                        2.0,
+                        1200.0,
+                        65536.0,
+                        null,
+                        java.time.LocalDateTime.now()
+                ));
+
+        mockMvc.perform(get("/api/monitoring/internal/instances/1/services/nginx/diagnostics")
+                        .header("X-Internal-Token", "test-internal-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.serviceName").value("nginx"))
+                .andExpect(jsonPath("$.serviceStatus").value("UNHEALTHY"))
+                .andExpect(jsonPath("$.oomKills15m").value(2.0))
+                .andExpect(jsonPath("$.load1m").value(4.2));
     }
 
     private RemediationContextDto context(List<String> allowedServices) {

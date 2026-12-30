@@ -107,6 +107,21 @@ class InstanceRemediationServiceTest {
         assertThat(response.ssmVerifiedAt()).isNotNull();
     }
 
+    @Test
+    void interviewDemoPolicyIsReadyWithoutCallingAws() {
+        InstanceRemediationPolicy policy = disabledPolicy(instance);
+        when(policyRepository.findByInstance_Id(1L)).thenReturn(Optional.of(policy));
+        when(policyRepository.save(any(InstanceRemediationPolicy.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.provisionInterviewDemoPolicy(instance);
+
+        assertThat(response.enabled()).isTrue();
+        assertThat(response.profile()).isEqualTo(RemediationProfile.MANUAL_APPROVAL);
+        assertThat(response.ssmConnectionState()).isEqualTo(SsmConnectionState.CONNECTED);
+        assertThat(response.allowedSystemdServices()).containsExactly("nginx");
+    }
+
     private InstanceEntity readyInstance() {
         InstanceEntity entity = new InstanceEntity();
         entity.setId(1L);

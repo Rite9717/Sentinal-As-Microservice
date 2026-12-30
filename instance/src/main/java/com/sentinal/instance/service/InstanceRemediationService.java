@@ -104,6 +104,19 @@ public class InstanceRemediationService {
         }
     }
 
+    public RemediationConfigResponse provisionInterviewDemoPolicy(InstanceEntity instance) {
+        InstanceRemediationPolicy policy = findOrCreatePolicy(instance);
+        LocalDateTime now = LocalDateTime.now();
+        policy.setEnabled(true);
+        policy.setProfile(RemediationProfile.MANUAL_APPROVAL);
+        policy.setAllowedSystemdServices(new LinkedHashSet<>(List.of("nginx")));
+        policy.setSsmConnectionState(SsmConnectionState.CONNECTED);
+        policy.setSsmVerifiedAt(now);
+        policy.setSsmError(null);
+        policy.setUpdatedAt(now);
+        return toConfigResponse(policyRepository.save(policy));
+    }
+
     public RemediationConfigResponse getConfiguration(Long instanceId, Long ownerUserId) {
         InstanceEntity instance = findOwnedInstance(instanceId, ownerUserId);
         return toConfigResponse(findOrCreatePolicy(instance));

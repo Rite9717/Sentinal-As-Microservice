@@ -8,6 +8,7 @@ import {
   CloudCog,
   Cpu,
   Database,
+  Flame,
   Gauge,
   HardDrive,
   KeyRound,
@@ -18,10 +19,11 @@ import {
   Server,
   ServerCog,
   ShieldCheck,
+  Sparkles,
   Wrench,
 } from 'lucide-react';
 import InstanceOnboardingWizard from '../components/InstanceOnboardingWizard.jsx';
-import { ApiError, collectMetrics, getLatestMetrics, listInstances } from '../services/api.js';
+import { ApiError, collectMetrics, getLatestMetrics, listInstances, provisionDemoInstance, stressInstance } from '../services/api.js';
 
 const READY = 'READY_FOR_MONITORING';
 
@@ -90,6 +92,10 @@ export default function InstanceConsole({ session, onLogout, onNavigate }) {
   const [error, setError] = useState('');
   const [wizardInstance, setWizardInstance] = useState(undefined);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [wizardWalkthrough, setWizardWalkthrough] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [stressBusy, setStressBusy] = useState(false);
+  const [stressResult, setStressResult] = useState(null);
 
   const selected = instances.find((instance) => instance.id === selectedId) || null;
   const readyCount = instances.filter((instance) => instance.onboardingState === READY).length;
@@ -171,11 +177,19 @@ export default function InstanceConsole({ session, onLogout, onNavigate }) {
   }, [selected?.id, selected?.onboardingState, session.token]);
 
   function openNewInstance() {
+    setWizardWalkthrough(false);
+    setWizardInstance(null);
+    setWizardOpen(true);
+  }
+
+  function openRegistrationWalkthrough() {
+    setWizardWalkthrough(true);
     setWizardInstance(null);
     setWizardOpen(true);
   }
 
   function resumeOnboarding(instance) {
+    setWizardWalkthrough(/^(i-demo|i-0d0)/.test(instance?.instanceId || ''));
     setWizardInstance(instance);
     setWizardOpen(true);
   }
@@ -198,6 +212,41 @@ export default function InstanceConsole({ session, onLogout, onNavigate }) {
       handleError(requestError);
     } finally {
       setCollecting(false);
+    }
+  }
+
+  async function loadDemoInstance() {
+    if (demoBusy) return;
+    setDemoBusy(true);
+    setError('');
+    setStressResult(null);
+    try {
+      const demo = await provisionDemoInstance(session.token);
+      saveInstance(demo);
+      try {
+        setMetrics(await collectMetrics(session.token, demo.id));
+      } catch {
+        setMetrics(null);
+      }
+    } catch (requestError) {
+      handleError(requestError);
+    } finally {
+      setDemoBusy(false);
+    }
+  }
+
+  async function simulateStress() {
+    if (!selected || stressBusy) return;
+    setStressBusy(true);
+    setError('');
+    try {
+      const result = await stressInstance(session.token, selected.id);
+      if (result?.metrics) setMetrics(result.metrics);
+      setStressResult(result);
+    } catch (requestError) {
+      handleError(requestError);
+    } finally {
+      setStressBusy(false);
     }
   }
 
@@ -237,6 +286,8 @@ export default function InstanceConsole({ session, onLogout, onNavigate }) {
             <div className="flex items-center gap-2">
               <button className="hidden rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 sm:block lg:hidden" onClick={() => onNavigate('incidents')} type="button">Incidents</button>
               <button className="hidden rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 sm:block lg:hidden" onClick={() => onNavigate('remediations')} type="button">Remediations</button>
+              <button className="flex items-center gap-2 rounded-xl border border-emerald-800 bg-white px-3.5 py-2.5 text-xs font-semibold text-emerald-950" onClick={openRegistrationWalkthrough} type="button"><KeyRound size={15} /> <span className="hidden lg:inline">Walk through registration</span><span className="lg:hidden">Walkthrough</span></button>
+              <button className="flex items-center gap-2 rounded-xl border border-emerald-800 bg-white px-3.5 py-2.5 text-xs font-semibold text-emerald-950" disabled={demoBusy} onClick={loadDemoInstance} type="button"><Sparkles size={15} /> <span className="hidden sm:inline">{demoBusy ? 'Loading demo…' : 'Load demo instance'}</span></button>
               <button className="flex items-center gap-2 rounded-xl bg-emerald-950 px-3.5 py-2.5 text-xs font-semibold text-white" onClick={openNewInstance} type="button"><Plus size={15} /> <span className="hidden sm:inline">Register instance</span></button>
               <button aria-label="End session" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-300 bg-white text-slate-600 lg:hidden" onClick={onLogout} type="button"><LogOut size={17} /></button>
             </div>
@@ -260,8 +311,12 @@ export default function InstanceConsole({ session, onLogout, onNavigate }) {
               <div className="max-w-2xl">
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-400 text-emerald-950"><Server size={22} /></span>
                 <h2 className="mt-7 text-3xl font-semibold tracking-tight">Connect your first workload</h2>
-                <p className="mt-3 max-w-xl text-sm leading-7 text-emerald-100/65">Register an EC2 instance, verify cross-account access, then connect Prometheus and Grafana. Sentinal will not collect or act until each boundary is verified.</p>
-                <button className="mt-7 flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-emerald-950" onClick={openNewInstance} type="button"><Plus size={17} /> Start guided setup</button>
+                <p className="mt-3 max-w-xl text-sm leading-7 text-emerald-100/65">Load the interview demo instance to show a healthy nginx host, then press Stress to replay three failures, an incident, and the allowlisted restart task. Or register a real EC2 when you have AWS access.</p>
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <button className="flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-emerald-950" onClick={openRegistrationWalkthrough} type="button"><KeyRound size={17} /> Walk through registration</button>
+                  <button className="flex items-center gap-2 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60" disabled={demoBusy} onClick={loadDemoInstance} type="button"><Sparkles size={17} /> {demoBusy ? 'Loading demo…' : 'Skip to ready demo'}</button>
+                  <button className="flex items-center gap-2 rounded-xl border border-white/30 px-5 py-3 text-sm font-semibold text-white" onClick={openNewInstance} type="button"><Plus size={17} /> Real AWS setup</button>
+                </div>
               </div>
             </section>
           ) : (
@@ -305,8 +360,24 @@ export default function InstanceConsole({ session, onLogout, onNavigate }) {
                       <div className="p-5 sm:p-6">
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                           <div><p className="font-mono text-[9px] uppercase tracking-[0.16em] text-emerald-700">Prometheus collection</p><h3 className="mt-1 text-lg font-semibold">Current resource envelope</h3><p className="mt-1 text-xs text-slate-500">Last sample: {formatTime(metrics?.collectedAt)}</p></div>
-                          <button className="flex items-center justify-center gap-2 rounded-xl bg-emerald-950 px-4 py-3 text-xs font-semibold text-white disabled:opacity-50" disabled={collecting} onClick={collectNow} type="button"><RefreshCw className={collecting ? 'animate-spin' : ''} size={15} />{collecting ? 'Collecting...' : 'Collect now'}</button>
+                          <div className="flex flex-wrap gap-2">
+                            <button className="flex items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-600 px-4 py-3 text-xs font-semibold text-white disabled:opacity-50" disabled={stressBusy} onClick={simulateStress} type="button"><Flame className={stressBusy ? 'animate-pulse' : ''} size={15} />{stressBusy ? 'Applying stress…' : 'Stress'}</button>
+                            <button className="flex items-center justify-center gap-2 rounded-xl bg-emerald-950 px-4 py-3 text-xs font-semibold text-white disabled:opacity-50" disabled={collecting} onClick={collectNow} type="button"><RefreshCw className={collecting ? 'animate-spin' : ''} size={15} />{collecting ? 'Collecting...' : 'Collect now'}</button>
+                          </div>
                         </div>
+
+                        {stressResult && (
+                          <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-4 text-sm text-rose-950">
+                            <p className="font-semibold">Stress handled</p>
+                            <p className="mt-1 leading-6">{stressResult.summary}</p>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <button className="rounded-xl bg-rose-900 px-3 py-2 text-xs font-semibold text-white" onClick={() => onNavigate('incidents')} type="button">Open incident</button>
+                              {stressResult.remediationTaskId && (
+                                <button className="rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-semibold text-rose-900" onClick={() => onNavigate('remediations', { taskId: stressResult.remediationTaskId })} type="button">Open restart task</button>
+                              )}
+                            </div>
+                          </div>
+                        )}
 
                         {metrics && metrics.valid === false && <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><strong>Metrics unavailable.</strong> {metrics.errorMessage || 'Prometheus returned no usable samples.'}</div>}
                         {!metrics && !metricsLoading && <div className="mt-5 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">No sample has been stored yet. Use <strong>Collect now</strong> for the first collection; the production scheduler can be enabled separately.</div>}
@@ -331,7 +402,15 @@ export default function InstanceConsole({ session, onLogout, onNavigate }) {
         </div>
       </main>
 
-      {wizardOpen && <InstanceOnboardingWizard instance={wizardInstance} onClose={() => setWizardOpen(false)} onSaved={saveInstance} token={session.token} />}
+      {wizardOpen && (
+        <InstanceOnboardingWizard
+          instance={wizardInstance}
+          onClose={() => setWizardOpen(false)}
+          onSaved={saveInstance}
+          token={session.token}
+          walkthrough={wizardWalkthrough}
+        />
+      )}
     </div>
   );
 }

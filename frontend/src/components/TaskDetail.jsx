@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { formatDate, humanize, metricLabel, parseEvidence } from '../lib/formatters.js';
 import AdvisoryPanel from './AdvisoryPanel.jsx';
+import DiagnosticPanel from './DiagnosticPanel.jsx';
 import StatusBadge from './StatusBadge.jsx';
 
 function DataPoint({ label, value, mono = false }) {
@@ -118,7 +119,7 @@ function VerificationPanel({ verification, loading }) {
   );
 }
 
-export default function TaskDetail({ task, verification, loading, verificationLoading, advisory, advisoryLoading, onDecision, onRunAgent, agentBusy }) {
+export default function TaskDetail({ task, verification, loading, verificationLoading, advisory, advisoryLoading, onDecision, onRunAgent, agentBusy, onDiagnose, diagnoseBusy }) {
   if (loading && !task) {
     return <div className="h-[640px] animate-pulse rounded-[28px] bg-white" />;
   }
@@ -188,6 +189,17 @@ export default function TaskDetail({ task, verification, loading, verificationLo
       </header>
 
       <div className="space-y-8 px-5 py-7 sm:px-7">
+        <section>
+          <SectionTitle description="Post-failure log, Prometheus metric, and cascading dependency risk analysis" icon={Sparkles} title="Root-cause &amp; risk diagnosis" />
+          <DiagnosticPanel
+            busy={diagnoseBusy}
+            diagnosedAt={task.diagnosedAt}
+            onDiagnose={onDiagnose}
+            report={task.diagnosticReport}
+            taskStatus={task.status}
+          />
+        </section>
+
         <section>
           <SectionTitle description="Recommendation plus allowlisted agent actions only." icon={Sparkles} title="Advisory" />
           <AdvisoryPanel

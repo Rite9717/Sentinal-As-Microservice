@@ -19,6 +19,7 @@ import {
   ApiError,
   approveTask,
   cancelTask,
+  diagnoseTask,
   getAdvisory,
   getTask,
   rejectTask,
@@ -63,6 +64,7 @@ export default function RemediationConsole({ session, onLogout, onNavigate, focu
   const [advisory, setAdvisory] = useState(null);
   const [advisoryLoading, setAdvisoryLoading] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
+  const [diagnoseBusy, setDiagnoseBusy] = useState(false);
   const [filter, setFilter] = useState('ALL');
   const [queueLoading, setQueueLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -217,6 +219,22 @@ export default function RemediationConsole({ session, onLogout, onNavigate, focu
     }
   }
 
+  async function handleDiagnose() {
+    if (!selectedTask) return;
+    setDiagnoseBusy(true);
+    setError('');
+    try {
+      const updated = await diagnoseTask(session.token, selectedTask.id);
+      setSelectedTask(updated);
+      setTasks((current) => current.map((task) => (task.id === updated.id ? updated : task)));
+      setLastRefresh(new Date());
+    } catch (requestError) {
+      handleRequestError(requestError);
+    } finally {
+      setDiagnoseBusy(false);
+    }
+  }
+
   async function submitDecision(message) {
     if (!selectedTask || !decision) return;
     setDecisionBusy(true);
@@ -338,8 +356,10 @@ export default function RemediationConsole({ session, onLogout, onNavigate, focu
               advisory={advisory}
               advisoryLoading={advisoryLoading}
               agentBusy={agentBusy}
+              diagnoseBusy={diagnoseBusy}
               loading={detailLoading}
               onDecision={setDecision}
+              onDiagnose={handleDiagnose}
               onRunAgent={handleRunAgent}
               task={selectedTask}
               verification={verification}

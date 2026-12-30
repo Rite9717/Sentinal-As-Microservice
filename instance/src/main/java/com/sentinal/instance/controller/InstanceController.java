@@ -46,6 +46,12 @@ public class InstanceController
         );
     }
 
+    @PostMapping("/demo")
+    public Response provisionDemo(@AuthenticationPrincipal Jwt jwt)
+    {
+        return instanceService.provisionDemoInstance(currentUserId(jwt));
+    }
+
     @PostMapping
     public Response register(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Request request)
     {

@@ -91,6 +91,21 @@ class MonitoringCollectionServiceTest {
         verify(prometheusService, never()).collectMetrics(instance);
     }
 
+    @Test
+    void collectNowUsesSyntheticMetricsForTheInterviewDemo() {
+        InstanceDto instance = readyInstance(11L, 7L);
+        instance.setInstanceId("i-demo-interview");
+        LatestMetrics saved = new LatestMetrics();
+        saved.setCpuUsage(18.4);
+        when(instanceClient.getMonitoringInstance(11L)).thenReturn(instance);
+        when(latestMetricsService.upsert(instance, MonitoringCollectionService.demoHealthyMetrics())).thenReturn(saved);
+
+        LatestMetrics result = service.collectNow(11L, 7L);
+
+        assertSame(saved, result);
+        verify(prometheusService, never()).collectMetrics(instance);
+    }
+
     private InstanceDto readyInstance(Long id, Long ownerUserId) {
         InstanceDto instance = new InstanceDto();
         instance.setId(id);

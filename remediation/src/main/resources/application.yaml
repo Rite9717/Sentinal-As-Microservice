@@ -64,6 +64,12 @@ sentinal:
   agent:
     autonomy-enabled: ${SENTINAL_AI_AUTONOMY_ENABLED:false}
     ai-url: ${SENTINAL_AI_URL:http://localhost:8000}
+  diagnostics:
+    ssm-enabled: ${REMEDIATION_SSM_DIAGNOSTICS_ENABLED:true}
+    ssm-poll-attempts: ${REMEDIATION_SSM_DIAGNOSTICS_POLL_ATTEMPTS:6}
+    ssm-poll-interval-ms: ${REMEDIATION_SSM_DIAGNOSTICS_POLL_INTERVAL_MS:1000}
+  alerts:
+    webhook-url: ${SENTINAL_ALERT_WEBHOOK_URL:}
   dispatch:
     sqs-listener-enabled: ${SENTINAL_SQS_LISTENER_ENABLED:false}
     queue-url: ${REMEDIATION_DISPATCH_QUEUE_URL:}

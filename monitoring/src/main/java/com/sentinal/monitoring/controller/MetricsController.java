@@ -1,6 +1,8 @@
 package com.sentinal.monitoring.controller;
 
+import com.sentinal.monitoring.dto.DemoStressResult;
 import com.sentinal.monitoring.model.LatestMetrics;
+import com.sentinal.monitoring.service.DemoStressService;
 import com.sentinal.monitoring.service.LatestMetricsService;
 import com.sentinal.monitoring.service.MonitoringCollectionService;
 import org.springframework.http.HttpStatus;
@@ -15,10 +17,16 @@ public class MetricsController {
 
     private final LatestMetricsService latestMetricsService;
     private final MonitoringCollectionService collectionService;
+    private final DemoStressService demoStressService;
 
-    public MetricsController(LatestMetricsService latestMetricsService, MonitoringCollectionService collectionService) {
+    public MetricsController(
+            LatestMetricsService latestMetricsService,
+            MonitoringCollectionService collectionService,
+            DemoStressService demoStressService
+    ) {
         this.latestMetricsService = latestMetricsService;
         this.collectionService = collectionService;
+        this.demoStressService = demoStressService;
     }
 
     @GetMapping("/instances/{instanceDbId}/latest")
@@ -29,6 +37,11 @@ public class MetricsController {
     @PostMapping("/instances/{instanceDbId}/collect")
     public LatestMetrics collect(@PathVariable Long instanceDbId, @AuthenticationPrincipal Jwt jwt) {
         return collectionService.collectNow(instanceDbId, currentUserId(jwt));
+    }
+
+    @PostMapping("/instances/{instanceDbId}/stress")
+    public DemoStressResult stress(@PathVariable Long instanceDbId, @AuthenticationPrincipal Jwt jwt) {
+        return demoStressService.stress(instanceDbId, currentUserId(jwt));
     }
 
     private Long currentUserId(Jwt jwt) {

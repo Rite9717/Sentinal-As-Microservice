@@ -117,6 +117,12 @@ public class RemediationTask {
     @Column(name = "human_interventions", columnDefinition = "TEXT")
     private String humanInterventions;
 
+    @Column(name = "diagnostic_report", columnDefinition = "TEXT")
+    private String diagnosticReport;
+
+    @Column(name = "diagnosed_at")
+    private LocalDateTime diagnosedAt;
+
     @Version
     private Long version;
 }

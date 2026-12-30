@@ -156,6 +156,20 @@ class OperatorRemediationControllerTest {
                 .andExpect(jsonPath("$.steps[3].message").value("Maintenance window is closed"));
     }
 
+    @Test
+    void runsDiagnosticsForOwnedTask() throws Exception {
+        Long taskId = createTask("diagnose-task", 7L, true);
+        when(contextClient.getContext(1L)).thenReturn(context(7L, 1L));
+
+        mockMvc.perform(post("/api/remediations/tasks/{taskId}/diagnose", taskId)
+                        .with(operatorJwt(7L, "operator@example.com")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(taskId))
+                .andExpect(jsonPath("$.diagnosticReport.canExecute").value(false))
+                .andExpect(jsonPath("$.diagnosticReport.dependencyImpact.cascadingRiskLevel").exists())
+                .andExpect(jsonPath("$.diagnosedAt").exists());
+    }
+
     private org.springframework.test.web.servlet.request.RequestPostProcessor operatorJwt(
             Long userId,
             String subject

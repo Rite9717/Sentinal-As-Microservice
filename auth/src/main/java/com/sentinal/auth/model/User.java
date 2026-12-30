@@ -21,7 +21,7 @@ public class User
     @Column(nullable = false, unique = true)
     private String username;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private String password;
 
     @Column(nullable = false, unique = true)
@@ -30,5 +30,10 @@ public class User
     @Column(nullable = false)
     private String role = "USER";
 
-    
+    @Column(name = "auth_provider", nullable = false, length = 30)
+    private String authProvider = "LOCAL";
+
+    @Column(name = "provider_user_id")
+    private String providerUserId;
+
 }

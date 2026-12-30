@@ -32,7 +32,7 @@ async function request(path, { token, method = 'GET', body, signal } = {}) {
 
   if (!response.ok) {
     const message = typeof payload === 'object' && payload
-      ? payload.message || payload.error
+      ? payload.message || payload.detail || payload.error
       : payload;
     throw new ApiError(message || `Request failed with status ${response.status}`, response.status);
   }
@@ -45,6 +45,22 @@ export function login(credentials, signal) {
 
 export function register(account, signal) {
   return request('/api/auth/register', { method: 'POST', body: account, signal });
+}
+
+export function getAuthProviders(signal) {
+  return request('/api/auth/providers', { signal });
+}
+
+export function exchangeGoogleCode(code, signal) {
+  return request('/api/auth/oauth2/exchange', {
+    method: 'POST',
+    body: { code },
+    signal,
+  });
+}
+
+export function googleLoginUrl() {
+  return `${API_BASE_URL}/oauth2/authorization/google`;
 }
 
 export function listInstances(token, signal) {
@@ -81,6 +97,14 @@ export function getLatestMetrics(token, instanceId, signal) {
 
 export function collectMetrics(token, instanceId) {
   return request(`/api/metrics/instances/${instanceId}/collect`, { token, method: 'POST' });
+}
+
+export function provisionDemoInstance(token) {
+  return request('/api/instances/demo', { token, method: 'POST' });
+}
+
+export function stressInstance(token, instanceId) {
+  return request(`/api/metrics/instances/${instanceId}/stress`, { token, method: 'POST' });
 }
 
 export function listIncidents(token, status, signal) {
@@ -138,5 +162,12 @@ export function cancelTask(token, taskId, message) {
     token,
     method: 'POST',
     body: { message },
+  });
+}
+
+export function diagnoseTask(token, taskId) {
+  return request(`/api/remediations/tasks/${taskId}/diagnose`, {
+    token,
+    method: 'POST',
   });
 }

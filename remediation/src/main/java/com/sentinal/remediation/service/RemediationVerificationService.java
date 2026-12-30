@@ -19,6 +19,8 @@ public class RemediationVerificationService {
     private final RemediationPolicyService policyService;
     private final SsmCommandStatusService commandStatusService;
     private final MonitoringVerificationClient monitoringClient;
+    private final RemediationDiagnosticsService diagnosticsService;
+    private final EscalationAlertService escalationAlertService;
     private final int stabilizationWindowSeconds;
     private final int verificationTimeoutSeconds;
     private final int dispatchGraceSeconds;
@@ -30,6 +32,8 @@ public class RemediationVerificationService {
             RemediationPolicyService policyService,
             SsmCommandStatusService commandStatusService,
             MonitoringVerificationClient monitoringClient,
+            RemediationDiagnosticsService diagnosticsService,
+            EscalationAlertService escalationAlertService,
             @Value("${sentinal.verification.stabilization-window-seconds:15}") int stabilizationWindowSeconds,
             @Value("${sentinal.verification.timeout-seconds:300}") int verificationTimeoutSeconds,
             @Value("${sentinal.verification.dispatch-grace-seconds:30}") int dispatchGraceSeconds,
@@ -40,6 +44,8 @@ public class RemediationVerificationService {
         this.policyService = policyService;
         this.commandStatusService = commandStatusService;
         this.monitoringClient = monitoringClient;
+        this.diagnosticsService = diagnosticsService;
+        this.escalationAlertService = escalationAlertService;
         this.stabilizationWindowSeconds = stabilizationWindowSeconds;
         this.verificationTimeoutSeconds = verificationTimeoutSeconds;
         this.dispatchGraceSeconds = dispatchGraceSeconds;
@@ -67,10 +73,10 @@ public class RemediationVerificationService {
                     && now.isBefore(task.executionStartedAt().plusSeconds(dispatchGraceSeconds))) {
                 return task;
             }
-            return taskService.escalateCommandFailure(
+            return diagnoseIfEscalated(taskService.escalateCommandFailure(
                     task.id(),
                     failedResult("MissingCommandId", "Execution was claimed but no SSM command ID was persisted")
-            );
+            ));
         }
 
         try {
@@ -79,15 +85,15 @@ public class RemediationVerificationService {
             SsmCommandResult commandResult = commandStatusService.getStatus(task, context);
             if (commandResult.state() == SsmCommandState.PENDING) {
                 if (commandPollingExpired(task, now)) {
-                    return taskService.escalateCommandFailure(
+                    return diagnoseIfEscalated(taskService.escalateCommandFailure(
                             task.id(),
                             failedResult("CommandPollingTimedOut", "SSM command did not reach a terminal state")
-                    );
+                    ));
                 }
                 return task;
             }
             if (commandResult.state() == SsmCommandState.FAILED) {
-                return taskService.escalateCommandFailure(task.id(), commandResult);
+                return diagnoseIfEscalated(taskService.escalateCommandFailure(task.id(), commandResult));
             }
             return taskService.beginVerification(
                     task.id(),
@@ -97,10 +103,10 @@ public class RemediationVerificationService {
             );
         } catch (RuntimeException exception) {
             if (commandPollingExpired(task, now)) {
-                return taskService.escalateCommandFailure(
+                return diagnoseIfEscalated(taskService.escalateCommandFailure(
                         task.id(),
                         failedResult("CommandStatusUnavailable", safeMessage(exception))
-                );
+                ));
             }
             throw exception;
         }
@@ -120,10 +126,10 @@ public class RemediationVerificationService {
                     task.instanceId(),
                     task.serviceName()
             );
-            return taskService.recordServiceObservation(task.id(), observation);
+            return diagnoseIfEscalated(taskService.recordServiceObservation(task.id(), observation));
         } catch (RuntimeException exception) {
             if (!now.isBefore(verification.deadlineAt())) {
-                return taskService.recordServiceObservation(
+                return diagnoseIfEscalated(taskService.recordServiceObservation(
                         task.id(),
                         new ServiceHealthVerificationDto(
                                 task.serviceName(),
@@ -131,10 +137,19 @@ public class RemediationVerificationService {
                                 null,
                                 safeMessage(exception)
                         )
-                );
+                ));
             }
             throw exception;
         }
+    }
+
+    private RemediationTaskResponse diagnoseIfEscalated(RemediationTaskResponse response) {
+        if (response != null && response.status() == RemediationStatus.ESCALATED) {
+            RemediationTaskResponse diagnosed = diagnosticsService.diagnoseQuietly(response.id());
+            escalationAlertService.notifyEscalated(diagnosed);
+            return diagnosed;
+        }
+        return response;
     }
 
     private boolean commandPollingExpired(RemediationTaskResponse task, LocalDateTime now) {

@@ -5,8 +5,9 @@ from pydantic import BaseModel
 
 from .advisor import advise
 from .agent import ALLOWED_ACTIONS, actions_enabled, perform, run
+from .diagnose import diagnose
 from .llm import polish_summary
-from .models import AdvisoryRequest, AdvisoryResponse
+from .models import AdvisoryRequest, AdvisoryResponse, DiagnosticReport, DiagnosticRequest
 from .resolve import resolve
 
 app = FastAPI(title="Sentinal Advisory", version="0.2.0")
@@ -62,6 +63,12 @@ def run_agent(request: AgentActionRequest, http_request: Request) -> dict[str, A
 @app.post("/agent/resolve")
 def resolve_abnormality(request: AdvisoryRequest) -> dict[str, Any]:
     return resolve(request)
+
+
+@app.post("/api/ai/agent/diagnose", response_model=DiagnosticReport)
+@app.post("/agent/diagnose", response_model=DiagnosticReport)
+def diagnose_failure(request: DiagnosticRequest) -> DiagnosticReport:
+    return diagnose(request)
 
 
 def _bearer(http_request: Request) -> str | None:

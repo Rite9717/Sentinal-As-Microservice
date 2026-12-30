@@ -1,6 +1,7 @@
 package com.sentinal.monitoring.controller;
 
 import com.sentinal.monitoring.dto.RemediationContextDto;
+import com.sentinal.monitoring.dto.ServiceDiagnosticsResult;
 import com.sentinal.monitoring.dto.ServiceHealthResult;
 import com.sentinal.monitoring.model.LatestMetrics;
 import com.sentinal.monitoring.service.InstanceClient;
@@ -41,6 +42,32 @@ public class InternalServiceHealthController {
             @PathVariable Long instanceId,
             @PathVariable String serviceName
     ) {
+        RemediationContextDto context = validatedContext(instanceId, serviceName);
+        ServiceHealthResult health = prometheusService.collectSystemdServiceHealth(context.prometheusUrl(), serviceName);
+        LatestMetrics latest = latestMetricsService.findByInstanceDbId(instanceId);
+        if (latest == null) {
+            return health;
+        }
+        return health.withMetrics(latest.getCpuUsage(), latest.getMemoryUsage(), latest.getDiskUsage());
+    }
+
+    @GetMapping("/{instanceId}/services/{serviceName}/diagnostics")
+    public ServiceDiagnosticsResult getServiceDiagnostics(
+            @PathVariable Long instanceId,
+            @PathVariable String serviceName
+    ) {
+        RemediationContextDto context = validatedContext(instanceId, serviceName);
+        LatestMetrics latest = latestMetricsService.findByInstanceDbId(instanceId);
+        return prometheusService.collectServiceDiagnostics(
+                context.prometheusUrl(),
+                serviceName,
+                latest != null ? latest.getCpuUsage() : null,
+                latest != null ? latest.getMemoryUsage() : null,
+                latest != null ? latest.getDiskUsage() : null
+        );
+    }
+
+    private RemediationContextDto validatedContext(Long instanceId, String serviceName) {
         RemediationContextDto context = instanceClient.getRemediationContext(instanceId);
         if (context == null || context.instanceDbId() == null || !context.instanceDbId().equals(instanceId)) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid instance context response");
@@ -54,12 +81,7 @@ public class InternalServiceHealthController {
         if (context.prometheusUrl() == null || context.prometheusUrl().isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Prometheus is not configured");
         }
-        ServiceHealthResult health = prometheusService.collectSystemdServiceHealth(context.prometheusUrl(), serviceName);
-        LatestMetrics latest = latestMetricsService.findByInstanceDbId(instanceId);
-        if (latest == null) {
-            return health;
-        }
-        return health.withMetrics(latest.getCpuUsage(), latest.getMemoryUsage(), latest.getDiskUsage());
+        return context;
     }
 
     private boolean isAllowlisted(List<String> allowedServices, String serviceName) {

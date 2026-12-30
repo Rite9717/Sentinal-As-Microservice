@@ -1,6 +1,9 @@
 package com.sentinal.remediation.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sentinal.remediation.dto.CreateRemediationTaskRequest;
+import com.sentinal.remediation.dto.DiagnosticReportDto;
 import com.sentinal.remediation.dto.RemediationStepResponse;
 import com.sentinal.remediation.dto.RemediationTaskResponse;
 import com.sentinal.remediation.dto.RemediationVerificationResponse;
@@ -58,6 +61,7 @@ public class RemediationTaskService {
     private final RemediationStepRepository stepRepository;
     private final RemediationVerificationRepository verificationRepository;
     private final RemediationMetrics remediationMetrics;
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
     private final int maxExecutionAttempts;
     private final int requiredHealthyChecks;
     private final int maxActivePerOwner;
@@ -295,6 +299,18 @@ public class RemediationTaskService {
         task.setHumanInterventions(limited(humanInterventions, 4000));
         task.setAgentActed(acted || task.isAgentActed());
         task.setUpdatedAt(LocalDateTime.now());
+        taskRepository.save(task);
+        return toResponse(task);
+    }
+
+    @Transactional
+    public RemediationTaskResponse recordDiagnosticReport(Long taskId, DiagnosticReportDto report) {
+        RemediationTask task = taskRepository.findByIdForUpdate(taskId)
+                .orElseThrow(() -> new RemediationTaskNotFoundException(taskId));
+        LocalDateTime now = LocalDateTime.now();
+        task.setDiagnosticReport(serializeDiagnosticReport(report));
+        task.setDiagnosedAt(now);
+        task.setUpdatedAt(now);
         taskRepository.save(task);
         return toResponse(task);
     }
@@ -795,8 +811,32 @@ public class RemediationTaskService {
                 task.isAgentActed(),
                 task.getAgentSummary(),
                 task.getHumanInterventions(),
-                steps
+                steps,
+                deserializeDiagnosticReport(task.getDiagnosticReport()),
+                task.getDiagnosedAt()
         );
+    }
+
+    private String serializeDiagnosticReport(DiagnosticReportDto report) {
+        if (report == null) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(report);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Unable to serialize diagnostic report", exception);
+        }
+    }
+
+    private DiagnosticReportDto deserializeDiagnosticReport(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, DiagnosticReportDto.class);
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
     }
 
     private static Map<RemediationStatus, Set<RemediationStatus>> allowedTransitions() {

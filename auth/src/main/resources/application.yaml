@@ -1,6 +1,7 @@
 server:
   port: ${AUTH_PORT:8081}
   shutdown: graceful
+  forward-headers-strategy: framework
 
 spring:
   application:
@@ -27,6 +28,15 @@ sentinal:
   jwt:
     secret: ${JWT_SECRET}
     expiration-ms: "${JWT_EXPIRATION_MS:86400000}"
+  security:
+    hibp-check-enabled: ${AUTH_HIBP_CHECK_ENABLED:false}
+    hibp-api-url: ${AUTH_HIBP_API_URL:https://api.pwnedpasswords.com/range}
+  oauth2:
+    frontend-redirect-url: ${FRONTEND_URL:http://localhost:3000}
+    google:
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+      redirect-uri: ${GOOGLE_REDIRECT_URI:{baseUrl}/login/oauth2/code/{registrationId}}
 
 logging:
   level:

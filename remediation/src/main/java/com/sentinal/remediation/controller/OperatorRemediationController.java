@@ -99,6 +99,14 @@ public class OperatorRemediationController {
         );
     }
 
+    @PostMapping("/{taskId}/diagnose")
+    public RemediationTaskResponse diagnose(
+            @PathVariable Long taskId,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return remediationService.diagnose(taskId, currentUserId(jwt));
+    }
+
     private Long currentUserId(Jwt jwt) {
         if (jwt == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required");
