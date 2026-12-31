@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, KeyRound, ServerCog, ShieldCheck } from 'lucide-react';
+import { SectionMarker, SentinalPipelineDiagram, StarburstSticker } from '../components/SentinalGraphics.jsx';
 import { exchangeGoogleCode, getAuthProviders, googleLoginUrl, login, register } from '../services/api.js';
 
 function GoogleMark() {
@@ -98,159 +99,239 @@ export default function LoginPage({ onAuthenticated }) {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#f2f4ee] px-4 py-6 text-slate-950 sm:px-6 lg:grid lg:grid-cols-[1.05fr_0.95fr] lg:p-5">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_12%_16%,rgba(16,185,129,0.14),transparent_25%),radial-gradient(circle_at_85%_90%,rgba(14,116,144,0.1),transparent_28%)]" />
+    <main className="nb-grid-bg min-h-screen px-4 py-6 text-[#111111] sm:px-6 lg:grid lg:grid-cols-[1.08fr_0.92fr] lg:gap-8 lg:p-8">
+      {/* Left editorial showcase */}
+      <section className="relative hidden flex-col justify-between rounded-[28px] border-[2.5px] border-[#111111] bg-[#f2ede2] p-9 shadow-[8px_8px_0_#111111] lg:flex xl:p-11">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="nb-icon-square h-11 w-11 bg-[#c4a1ff] text-[#111111]">
+              <ServerCog size={22} strokeWidth={2.2} />
+            </span>
+            <div>
+              <p className="font-display text-xl font-bold tracking-tight">Sentinal</p>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#615f59]">
+                Operator control plane
+              </p>
+            </div>
+          </div>
+          <span className="nb-chip bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em]">
+            <span className="h-2 w-2 rounded-full border border-[#111111] bg-[#b9f5c9]" />
+            Safety-first AWS SSM
+          </span>
+        </div>
 
-      <section className="relative hidden overflow-hidden rounded-[36px] bg-emerald-950 p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
-        <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full border border-emerald-700/40" />
-        <div className="absolute -right-10 -top-10 h-52 w-52 rounded-full border border-emerald-600/30" />
-        <div className="relative flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-400 text-emerald-950"><ServerCog size={22} /></span>
-          <div>
-            <p className="text-lg font-semibold tracking-tight">Sentinal</p>
-            <p className="font-mono text-[9px] uppercase tracking-[0.24em] text-emerald-300">Operator control plane</p>
+        <div className="my-8 space-y-7">
+          <div className="max-w-xl">
+            <SectionMarker accent="#c4a1ff" label="Deterministic auto-remediation" />
+            <h1 className="mt-4 font-display text-4xl font-bold leading-[1.06] tracking-[-0.03em] xl:text-5xl">
+              Connect workloads. Verify health. Recover{' '}
+              <span className="nb-sticker">safely.</span>
+            </h1>
+            <p className="mt-4 max-w-lg text-base leading-7 text-[#3f3e3b]">
+              Register EC2 instances, verify Prometheus and IAM trust, gate every runbook behind explicit approval, and inspect AI root-cause diagnostics when recovery escalates.
+            </p>
+          </div>
+
+          {/* Offset-backed diagram frame + sticker */}
+          <div className="relative pr-3 pb-3">
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 translate-x-3 translate-y-3 rounded-[20px] border-[2.5px] border-[#111111] bg-[#c4a1ff]"
+            />
+            <div className="relative overflow-hidden rounded-[20px] border-[2.5px] border-[#111111] bg-white">
+              <div className="nb-band flex items-center justify-between bg-[#e7f48c] px-4 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.15em]">
+                <span>00 · Closed-loop architecture</span>
+                <span>Allowlisted · Audited</span>
+              </div>
+              <SentinalPipelineDiagram />
+            </div>
+            <StarburstSticker className="absolute -right-4 -top-5 rotate-12" size={50} />
           </div>
         </div>
 
-        <div className="relative max-w-xl py-16">
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-emerald-300">Infrastructure operations</p>
-          <h1 className="mt-5 text-5xl font-semibold leading-[1.05] tracking-[-0.04em] xl:text-6xl">Connect infrastructure. See health. Recover safely.</h1>
-          <p className="mt-6 max-w-lg text-base leading-7 text-emerald-100/70">Register AWS instances, verify the monitoring stack, and govern evidence-backed recovery from one owner-scoped control plane.</p>
-        </div>
-
-        <div className="relative grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           {[
-            ['01', 'Instance connected'],
-            ['02', 'Telemetry verified'],
-            ['03', 'Recovery governed'],
-          ].map(([number, label]) => (
-            <div className="border-t border-emerald-800 pt-4" key={number}>
-              <p className="font-mono text-xs text-emerald-400">{number}</p>
-              <p className="mt-2 text-xs text-emerald-100/70">{label}</p>
+            ['01', 'EC2 + IAM Verified', 'bg-white'],
+            ['02', '3x Fail Detection', 'bg-[#e7f48c]'],
+            ['03', 'SSM + AI Diagnosis', 'bg-[#b9f5c9]'],
+          ].map(([number, label, bg]) => (
+            <div className={`rounded-xl border-2 border-[#111111] p-3.5 shadow-[3px_3px_0_#111111] ${bg}`} key={number}>
+              <p className="font-mono text-xs font-bold text-[#111111]">{number}</p>
+              <p className="mt-1.5 text-xs font-bold text-[#111111]">{label}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="relative flex min-h-[calc(100vh-3rem)] items-center justify-center py-8 lg:min-h-0 lg:py-0">
+      {/* Right auth card */}
+      <section className="flex min-h-[calc(100vh-3rem)] items-center justify-center py-6 lg:min-h-0 lg:py-0">
         <div className="w-full max-w-md">
-          <div className="mb-10 flex items-center gap-3 lg:hidden">
-            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-emerald-900 text-white"><ServerCog size={20} /></span>
-            <div>
-              <p className="font-semibold">Sentinal</p>
-              <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-slate-500">Operator console</p>
+          <div className="mb-6 flex items-center justify-between lg:hidden">
+            <div className="flex items-center gap-3">
+              <span className="nb-icon-square h-10 w-10 bg-[#c4a1ff] text-[#111111]">
+                <ServerCog size={20} strokeWidth={2.2} />
+              </span>
+              <div>
+                <p className="font-display text-lg font-bold">Sentinal</p>
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#615f59]">
+                  Operator console
+                </p>
+              </div>
             </div>
+            <StarburstSticker size={36} />
           </div>
 
-          <div className="rounded-[30px] border border-white/80 bg-white/75 p-6 shadow-[0_25px_80px_rgba(15,23,42,0.08)] backdrop-blur-xl sm:p-8">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-100 text-emerald-900"><KeyRound size={20} /></span>
-            <h2 className="mt-6 text-3xl font-semibold tracking-tight">{registering ? 'Create operator account' : 'Operator sign in'}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">
-              {registering
-                ? 'Register a local operator account. The session token stays in memory only.'
-                : 'Use your Sentinal account to connect and monitor the infrastructure you own.'}
-            </p>
-
-            <form className="mt-8 space-y-5" onSubmit={submit}>
-              {registering && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="block">
-                    <span className="mb-2 block text-xs font-semibold text-slate-700">First name</span>
-                    <input
-                      autoComplete="given-name"
-                      className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100"
-                      onChange={(event) => setFirstName(event.target.value)}
-                      placeholder="Ada"
-                      required
-                      value={firstName}
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="mb-2 block text-xs font-semibold text-slate-700">Last name</span>
-                    <input
-                      autoComplete="family-name"
-                      className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100"
-                      onChange={(event) => setLastName(event.target.value)}
-                      placeholder="Lovelace"
-                      value={lastName}
-                    />
-                  </label>
-                </div>
-              )}
-              <label className="block">
-                <span className="mb-2 block text-xs font-semibold text-slate-700">Email address</span>
-                <input
-                  autoComplete="email"
-                  className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100"
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="operator@company.com"
-                  required
-                  type="email"
-                  value={email}
-                />
-              </label>
-
-              <label className="block">
-                <span className="mb-2 block text-xs font-semibold text-slate-700">Password</span>
-                <span className="relative block">
-                  <input
-                    autoComplete={registering ? 'new-password' : 'current-password'}
-                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 pr-12 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-100"
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Enter your password"
-                    required
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                  />
-                  <button aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" onClick={() => setShowPassword((visible) => !visible)} type="button">
-                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                  </button>
-                </span>
-              </label>
-
-              {error && <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{error}</p>}
-
-              <button className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-900 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-emerald-950 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || googleBusy || !email.trim() || !password || (registering && !firstName.trim())} type="submit">
-                {busy ? (registering ? 'Creating account...' : 'Authenticating...') : registering ? 'Create account' : 'Enter operator console'}
-                {!busy && <ArrowRight size={17} />}
-              </button>
-            </form>
-
-            <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-              <span className="h-px flex-1 bg-slate-200" />
-              <span>or</span>
-              <span className="h-px flex-1 bg-slate-200" />
+          <div className="nb-card-lg overflow-hidden">
+            <div className="nb-band flex items-center justify-between bg-[#e7f48c] px-6 py-3">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.16em]">
+                {registering ? '01 · Register operator' : '01 · Operator sign in'}
+              </span>
+              <span className="rounded-md border-[1.5px] border-[#111111] bg-white px-2 py-0.5 font-mono text-[10px] font-bold">
+                JWT IN-MEMORY
+              </span>
             </div>
 
-            <button
-              className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={busy || googleBusy}
-              onClick={startGoogleLogin}
-              type="button"
-            >
-              <GoogleMark />
-              {googleBusy ? 'Completing Google sign-in...' : 'Continue with Google'}
-            </button>
-            {!googleEnabled && (
-              <p className="mt-2 text-center text-[11px] text-slate-400">
-                Requires <code className="font-mono">GOOGLE_CLIENT_ID</code> and <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in <code className="font-mono">.env</code>
+            <div className="p-6 sm:p-8">
+              <div className="flex items-center gap-3">
+                <span className="nb-icon-square h-11 w-11 bg-[#b9f5c9] text-[#111111]">
+                  <KeyRound size={20} strokeWidth={2.2} />
+                </span>
+                <div>
+                  <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+                    {registering ? 'Create account' : 'Operator sign in'}
+                  </h2>
+                </div>
+              </div>
+
+              <p className="mt-3 text-sm leading-6 text-[#3f3e3b]">
+                {registering
+                  ? 'Register a local operator account. Your session JWT stays in React memory only.'
+                  : 'Use your Sentinal credentials or Google account to govern owned infrastructure.'}
               </p>
-            )}
 
-            <button
-              className="mt-4 w-full text-center text-sm font-semibold text-emerald-800 transition hover:text-emerald-950"
-              onClick={() => {
-                setMode(registering ? 'login' : 'register');
-                setError('');
-              }}
-              type="button"
-            >
-              {registering ? 'Already have an account? Sign in' : 'Need an account? Register'}
-            </button>
+              <form className="mt-6 space-y-4" onSubmit={submit}>
+                {registering && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#3f3e3b]">
+                        First name
+                      </span>
+                      <input
+                        autoComplete="given-name"
+                        className="nb-input px-3.5 py-2.5 text-sm"
+                        onChange={(event) => setFirstName(event.target.value)}
+                        placeholder="Ada"
+                        required
+                        value={firstName}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#3f3e3b]">
+                        Last name
+                      </span>
+                      <input
+                        autoComplete="family-name"
+                        className="nb-input px-3.5 py-2.5 text-sm"
+                        onChange={(event) => setLastName(event.target.value)}
+                        placeholder="Lovelace"
+                        value={lastName}
+                      />
+                    </label>
+                  </div>
+                )}
 
-            <div className="mt-6 flex items-start gap-2 border-t border-slate-200 pt-5 text-xs leading-5 text-slate-500">
-              <ShieldCheck className="mt-0.5 shrink-0 text-emerald-700" size={15} />
-              Your token is held in memory for this session and is not written to browser storage.
+                <label className="block">
+                  <span className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#3f3e3b]">
+                    Email address
+                  </span>
+                  <input
+                    autoComplete="email"
+                    className="nb-input px-3.5 py-2.5 text-sm"
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="operator@company.com"
+                    required
+                    type="email"
+                    value={email}
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#3f3e3b]">
+                    Password
+                  </span>
+                  <span className="relative block">
+                    <input
+                      autoComplete={registering ? 'new-password' : 'current-password'}
+                      className="nb-input px-3.5 py-2.5 pr-11 text-sm"
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="Enter your password"
+                      required
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                    />
+                    <button
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg border border-transparent p-1.5 text-[#3f3e3b] hover:border-[#111111] hover:bg-[#f2ede2]"
+                      onClick={() => setShowPassword((visible) => !visible)}
+                      type="button"
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </span>
+                </label>
+
+                {error && (
+                  <p className="rounded-xl border-2 border-[#111111] bg-[#ffe3e3] px-3.5 py-2.5 text-sm font-medium text-[#111111] shadow-[2px_2px_0_#111111]" role="alert">
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  className="nb-btn w-full bg-[#c4a1ff] px-4 py-3 text-sm text-[#111111]"
+                  disabled={busy || googleBusy || !email.trim() || !password || (registering && !firstName.trim())}
+                  type="submit"
+                >
+                  {busy ? (registering ? 'Creating account...' : 'Authenticating...') : registering ? 'Create account' : 'Enter operator console'}
+                  {!busy && <ArrowRight size={17} strokeWidth={2.4} />}
+                </button>
+              </form>
+
+              <div className="my-5 flex items-center gap-3 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#615f59]">
+                <span className="h-[2px] flex-1 bg-[#111111]/20" />
+                <span>or</span>
+                <span className="h-[2px] flex-1 bg-[#111111]/20" />
+              </div>
+
+              <button
+                className="nb-btn w-full bg-white px-4 py-3 text-sm text-[#111111]"
+                disabled={busy || googleBusy}
+                onClick={startGoogleLogin}
+                type="button"
+              >
+                <GoogleMark />
+                {googleBusy ? 'Completing Google sign-in...' : 'Continue with Google'}
+              </button>
+              {!googleEnabled && (
+                <p className="mt-2 text-center font-mono text-[10px] text-[#615f59]">
+                  Requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env
+                </p>
+              )}
+
+              <button
+                className="mt-5 w-full text-center text-sm font-bold text-[#111111] underline decoration-2 underline-offset-4 hover:text-[#3f3e3b]"
+                onClick={() => {
+                  setMode(registering ? 'login' : 'register');
+                  setError('');
+                }}
+                type="button"
+              >
+                {registering ? 'Already have an account? Sign in' : 'Need an account? Register'}
+              </button>
+
+              <div className="mt-5 flex items-start gap-2.5 rounded-xl border-2 border-[#111111] bg-[#f2ede2] px-3.5 py-2.5 text-xs leading-5 text-[#3f3e3b]">
+                <ShieldCheck className="mt-0.5 shrink-0 text-[#111111]" size={15} strokeWidth={2.2} />
+                <span>Your session token is held in memory only and is never written to browser storage.</span>
+              </div>
             </div>
           </div>
         </div>

@@ -7,7 +7,7 @@ export default function TaskList({ tasks, selectedId, loading, onSelect }) {
     return (
       <div className="space-y-3 p-3">
         {[1, 2, 3].map((item) => (
-          <div className="h-36 animate-pulse rounded-2xl bg-slate-100" key={item} />
+          <div className="h-36 animate-pulse rounded-2xl border-2 border-[#111111] bg-[#f2ede2]" key={item} />
         ))}
       </div>
     );
@@ -17,35 +17,43 @@ export default function TaskList({ tasks, selectedId, loading, onSelect }) {
     return (
       <div className="grid min-h-80 place-items-center px-8 text-center">
         <div>
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-500">
-            <ServerCog size={22} />
+          <span className="nb-icon-square mx-auto h-12 w-12 bg-[#f2ede2] text-[#111111]">
+            <ServerCog size={22} strokeWidth={2.2} />
           </span>
-          <h3 className="mt-4 font-semibold text-slate-900">No remediation tasks</h3>
-          <p className="mt-2 max-w-xs text-sm leading-6 text-slate-500">No tasks match this filter. The queue updates automatically when monitoring raises an event.</p>
+          <h3 className="mt-4 font-display font-bold text-[#111111]">No remediation tasks</h3>
+          <p className="mt-2 max-w-xs text-sm leading-6 text-[#615f59]">
+            No tasks match this filter. The queue updates automatically when monitoring raises an event.
+          </p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-2 p-2">
+    <div className="space-y-2.5 p-3">
       {tasks.map((task) => {
         const selected = task.id === selectedId;
         return (
           <button
-            className={`w-full rounded-2xl border p-4 text-left transition duration-200 ${selected ? 'border-emerald-700 bg-emerald-950 text-white shadow-[0_14px_34px_rgba(6,78,59,0.18)]' : 'border-transparent bg-white text-slate-900 hover:-translate-y-0.5 hover:border-slate-200 hover:shadow-sm'}`}
+            className={`w-full rounded-2xl border-2 border-[#111111] p-4 text-left transition ${
+              selected
+                ? 'bg-[#c4a1ff] shadow-[4px_4px_0_#111111]'
+                : 'bg-white hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-[#faf7f0] hover:shadow-[3px_3px_0_#111111]'
+            }`}
             key={task.id}
             onClick={() => onSelect(task.id)}
             type="button"
           >
             <div className="flex items-start justify-between gap-3">
               <StatusBadge compact status={task.status} />
-              <ChevronRight className={selected ? 'text-emerald-200' : 'text-slate-300'} size={17} />
+              <ChevronRight className="text-[#111111]" size={17} strokeWidth={2.4} />
             </div>
-            <p className={`mt-4 font-mono text-[10px] uppercase tracking-[0.16em] ${selected ? 'text-emerald-200' : 'text-slate-400'}`}>Task #{task.id} · Instance {task.instanceId}</p>
-            <h3 className="mt-1.5 text-base font-semibold">{task.serviceName}</h3>
-            <p className={`mt-1 line-clamp-2 text-xs leading-5 ${selected ? 'text-emerald-100/80' : 'text-slate-500'}`}>{task.triggerReason}</p>
-            <div className={`mt-4 flex items-center justify-between border-t pt-3 font-mono text-[10px] uppercase tracking-[0.12em] ${selected ? 'border-emerald-800 text-emerald-200' : 'border-slate-100 text-slate-400'}`}>
+            <p className="mt-3.5 font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-[#3f3e3b]">
+              Task #{task.id} · Instance {task.instanceId}
+            </p>
+            <h3 className="mt-1 font-display text-base font-bold text-[#111111]">{task.serviceName}</h3>
+            <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#3f3e3b]">{task.triggerReason}</p>
+            <div className="mt-3.5 flex items-center justify-between border-t-2 border-[#111111]/15 pt-2.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-[#3f3e3b]">
               <span>{humanize(task.risk)} risk</span>
               <span>{formatDate(task.updatedAt)}</span>
             </div>

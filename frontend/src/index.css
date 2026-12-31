@@ -1,19 +1,46 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
+  --font-display: "Space Grotesk", sans-serif;
   --font-sans: "DM Sans", sans-serif;
-  --font-mono: "IBM Plex Mono", monospace;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+:root {
+  --nb-canvas: #faf7f0;
+  --nb-canvas-alt: #f2ede2;
+  --nb-surface: #ffffff;
+  --nb-ink: #111111;
+  --nb-soft: #3f3e3b;
+  --nb-muted: #615f59;
+  --nb-lilac: #c4a1ff;
+  --nb-lilac-soft: #e6d8ff;
+  --nb-lime: #e7f48c;
+  --nb-lime-soft: #f3f9c6;
+  --nb-mint: #b9f5c9;
+  --nb-mint-soft: #defae5;
+  --nb-danger: #ffadad;
+  --nb-danger-soft: #ffe3e3;
 }
 
 html {
-  background: transparent;
+  background: var(--nb-canvas);
+  color: var(--nb-ink);
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background: var(--nb-canvas);
+  color: var(--nb-ink);
+  font-family: "DM Sans", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: "Space Grotesk", sans-serif;
 }
 
 button,
@@ -21,4 +48,117 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+/* Tactile hard-bordered neobrutalist primitives */
+.nb-grid-bg {
+  background-color: var(--nb-canvas);
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 17, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.045) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.nb-card {
+  background: var(--nb-surface);
+  border: 2.5px solid #111111;
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 #111111;
+}
+
+.nb-card-lg {
+  background: var(--nb-surface);
+  border: 2.5px solid #111111;
+  border-radius: 22px;
+  box-shadow: 6px 6px 0 #111111;
+}
+
+.nb-card-interactive {
+  background: var(--nb-surface);
+  border: 2.5px solid #111111;
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 #111111;
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.nb-card-interactive:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 6px 6px 0 #111111;
+}
+
+.nb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 2px solid #111111;
+  border-radius: 11px;
+  box-shadow: 3px 3px 0 #111111;
+  font-weight: 700;
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  cursor: pointer;
+}
+
+.nb-btn:hover:not(:disabled) {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 5px 5px 0 #111111;
+}
+
+.nb-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #111111;
+}
+
+.nb-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.nb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border: 2px solid #111111;
+  border-radius: 9999px;
+  box-shadow: 2px 2px 0 #111111;
+  font-family: "JetBrains Mono", monospace;
+}
+
+.nb-sticker {
+  display: inline-block;
+  background: #e7f48c;
+  border: 2.5px solid #111111;
+  padding: 0.02em 0.26em 0.08em;
+  transform: rotate(-1.5deg);
+  box-shadow: 4px 4px 0 #111111;
+}
+
+.nb-input {
+  width: 100%;
+  background: #ffffff;
+  border: 2px solid #111111;
+  border-radius: 12px;
+  color: #111111;
+  outline: none;
+  transition: box-shadow 120ms ease, transform 120ms ease;
+}
+
+.nb-input::placeholder {
+  color: #615f59;
+}
+
+.nb-input:focus {
+  box-shadow: 3px 3px 0 #c4a1ff;
+}
+
+.nb-band {
+  border-bottom: 2px solid #111111;
+}
+
+.nb-icon-square {
+  display: grid;
+  place-items: center;
+  border: 2px solid #111111;
+  border-radius: 12px;
+  box-shadow: 2px 2px 0 #111111;
 }
